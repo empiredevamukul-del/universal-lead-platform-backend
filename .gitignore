@@ -1,0 +1,28 @@
+# Java / Maven
+backend/target/
+
+# Node / frontend
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+frontend/coverage/
+frontend/playwright-report/
+frontend/test-results/
+frontend/blob-report/
+
+# Environment and secrets
+.env
+.env.local
+*.pem
+*.key
+*.pfx
+
+# Editors / OS
+.idea/
+.vscode/
+*.iml
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
