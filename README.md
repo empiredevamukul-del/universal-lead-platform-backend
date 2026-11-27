@@ -2,7 +2,7 @@
 
 India-first, multi-tenant, configurable lead management SaaS. One workspace captures, organizes, assigns, tracks, follows up and converts leads across business verticals through tenant configuration rather than vertical-specific hardcoding.
 
-**Current status:** Phase 1A/1B (setup, identity, tenancy, roles) implemented and verified locally. Phase 2A (lead lifecycle) is not started. See [docs/IMPLEMENTATION_PLAN.md](docs/IMPLEMENTATION_PLAN.md) for actual test results and limitations.
+**Current status:** Phase 1A/1B (setup, identity, tenancy, roles) and Phase 2A (tenant-scoped lead lifecycle, configurable pipelines and activity history) implemented and verified locally. Database-backed and browser E2E runs remain pending Docker/Playwright browsers. See [docs/IMPLEMENTATION_PLAN.md](docs/IMPLEMENTATION_PLAN.md) for actual results and limitations.
 
 ## Repository inspection — 2026-11-27
 
@@ -26,7 +26,7 @@ India-first, multi-tenant, configurable lead management SaaS. One workspace capt
 - [Security and tenant isolation plan](docs/SECURITY.md)
 - [Phased implementation plan and status](docs/IMPLEMENTATION_PLAN.md)
 
-## Local commands (Phase 1)
+## Local commands (Phases 1–2A)
 
 Backend (JDK 17 required; Maven wrapper pins Maven):
 
@@ -124,6 +124,6 @@ Real estate is a **reference tenant configuration**, not the core domain. Common
 
 ## Approval gate
 
-The planning assumptions were approved and Phase 1A/1B was implemented. The next approval gate is Phase 2A (minimal lead lifecycle) in [IMPLEMENTATION_PLAN.md](docs/IMPLEMENTATION_PLAN.md).
+The planning assumptions were approved, and Phase 1A/1B plus Phase 2A (minimal tenant-scoped lead lifecycle) were implemented locally. The next gate is database-backed verification followed by Phase 2B in [IMPLEMENTATION_PLAN.md](docs/IMPLEMENTATION_PLAN.md). Remote Jira/Bitbucket sync is intentionally deferred; all work remains local.
 
 No secrets, shared credentials or production seed data are committed. Docker Compose, Dockerfiles and CI configuration are present but unverified locally because Docker is not installed.

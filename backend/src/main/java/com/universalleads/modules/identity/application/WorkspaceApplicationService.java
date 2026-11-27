@@ -6,6 +6,7 @@ import com.universalleads.common.security.CurrentPrincipal;
 import com.universalleads.modules.audit.api.AuditService;
 import com.universalleads.modules.authorization.api.AuthorizationService;
 import com.universalleads.modules.authorization.api.Permission;
+import com.universalleads.modules.identity.api.WorkspaceCreatedEvent;
 import com.universalleads.modules.identity.api.WorkspaceService;
 import com.universalleads.modules.identity.api.dto.CreateWorkspaceRequest;
 import com.universalleads.modules.identity.api.dto.LoginResult;
@@ -22,6 +23,7 @@ import com.universalleads.modules.identity.infrastructure.MembershipRepository;
 import com.universalleads.modules.identity.infrastructure.SessionRepository;
 import com.universalleads.modules.identity.infrastructure.TenantRepository;
 import com.universalleads.modules.identity.infrastructure.UserAccountRepository;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -43,6 +45,7 @@ public class WorkspaceApplicationService implements WorkspaceService {
     private final AuthorizationService authorizationService;
     private final AuditService auditService;
     private final CurrentContext currentContext;
+    private final ApplicationEventPublisher eventPublisher;
     private final Clock clock;
 
     public WorkspaceApplicationService(
@@ -54,6 +57,7 @@ public class WorkspaceApplicationService implements WorkspaceService {
             AuthorizationService authorizationService,
             AuditService auditService,
             CurrentContext currentContext,
+            ApplicationEventPublisher eventPublisher,
             Clock clock
     ) {
         this.tenantRepository = tenantRepository;
@@ -64,6 +68,7 @@ public class WorkspaceApplicationService implements WorkspaceService {
         this.authorizationService = authorizationService;
         this.auditService = auditService;
         this.currentContext = currentContext;
+        this.eventPublisher = eventPublisher;
         this.clock = clock;
     }
 
@@ -89,11 +94,14 @@ public class WorkspaceApplicationService implements WorkspaceService {
         TenantEntity tenant = new TenantEntity(
                 UUID.randomUUID(), request.name().trim(), slug, request.timezone().trim(), request.locale().trim(),
                 TenantStatus.ACTIVE, now, now);
-        tenantRepository.save(tenant);
+        tenantRepository.saveAndFlush(tenant);
         membershipRepository.save(new MembershipEntity(
                 UUID.randomUUID(), tenant.getId(), user.getId(), MembershipRole.OWNER, MembershipStatus.ACTIVE, now, now));
         auditService.record(tenant.getId(), userId, "WORKSPACE_CREATED", "TENANT", tenant.getId(),
                 null, Map.of("slug", slug), null);
+        eventPublisher.publishEvent(new WorkspaceCreatedEvent(
+                tenant.getId(), user.getId(), tenant.getName(), tenant.getSlug(),
+                tenant.getTimezone(), tenant.getLocale(), now));
         return new WorkspaceSummary(tenant.getId(), tenant.getName(), tenant.getSlug(), "OWNER",
                 tenant.getTimezone(), tenant.getLocale());
     }

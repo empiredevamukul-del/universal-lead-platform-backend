@@ -33,6 +33,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const items: NavItem[] = [{ to: '/workspaces', label: 'Workspaces' }];
   if (session?.activeTenantId) {
     items.push({ to: '/team', label: 'Team' });
+    items.push({ to: '/leads', label: 'Leads' });
     if (canReadAudit(activeRole())) {
       items.push({ to: '/audit', label: 'Audit' });
     }

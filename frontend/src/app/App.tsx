@@ -6,6 +6,8 @@ import { AuditPage } from '../features/audit/AuditPage';
 import { InviteAcceptPage } from '../features/auth/InviteAcceptPage';
 import { LoginPage } from '../features/auth/LoginPage';
 import { RegisterPage } from '../features/auth/RegisterPage';
+import { LeadDetailPage } from '../features/leads/LeadDetailPage';
+import { LeadsPage } from '../features/leads/LeadsPage';
 import { TeamPage } from '../features/team/TeamPage';
 import { WorkspacesPage } from '../features/workspaces/WorkspacesPage';
 import { useAuth } from './authContext';
@@ -44,6 +46,8 @@ export function App() {
       <Route element={<ProtectedRoute><AppShell><Outlet /></AppShell></ProtectedRoute>}>
         <Route path="/workspaces" element={<WorkspacesPage />} />
         <Route path="/team" element={<TeamPage />} />
+        <Route path="/leads" element={<LeadsPage />} />
+        <Route path="/leads/:leadId" element={<LeadDetailPage />} />
         <Route path="/audit" element={<AuditPage />} />
       </Route>
       <Route path="*" element={<Navigate to="/workspaces" replace />} />

@@ -23,4 +23,13 @@ public class MembershipLookupAdapter implements MembershipLookup {
                 .findByTenantIdAndUserIdAndStatus(tenantId, userId, MembershipStatus.ACTIVE)
                 .map(membership -> membership.getRole().name());
     }
+
+    @Override
+    public boolean isActiveMember(UUID userId, UUID tenantId) {
+        if (userId == null || tenantId == null) {
+            return false;
+        }
+        return membershipRepository.existsByTenantIdAndUserIdAndStatus(
+                tenantId, userId, MembershipStatus.ACTIVE);
+    }
 }

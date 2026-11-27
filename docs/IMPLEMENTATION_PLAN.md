@@ -1,4 +1,4 @@
-# Implementation Plan and Status (v0.2 — Phase 1A/1B implemented)
+# Implementation Plan and Status (v0.3 — Phase 2A implemented locally)
 
 This is the working checklist and changelog. Each phase begins with the file/module list and acceptance criteria below; at the end of each phase the implementation report must state what was implemented, important files changed, migrations added, tests/builds run with **actual** results, known limitations and the recommended next phase.
 
@@ -256,7 +256,7 @@ At the end of each approved phase, report exactly:
 
 ## 7. Approval gate
 
-The Phase 0 plan and baseline assumptions were approved before code changes. Phase 1A/1B is complete locally; Phase 2A requires the next go-ahead. No secrets, shared credentials or production seed data have been created.
+The Phase 0 plan and baseline assumptions were approved before code changes. Phase 1A/1B and Phase 2A are complete locally with the limitations recorded in §9. The next gate is database-backed verification followed by Phase 2B; remote Jira/Bitbucket sync remains intentionally deferred. No secrets, shared credentials or production seed data have been created.
 
 ## 8. Phase 1A/1B implementation report (2026-11-28)
 
@@ -304,3 +304,48 @@ The Phase 0 plan and baseline assumptions were approved before code changes. Pha
 ### 8.6 Recommended next phase
 
 Proceed with **Phase 2A — minimal tenant-scoped lead lifecycle** (`V2` migration, generic lead fields, configurable pipeline/stages, create/list/detail/update/assign/soft-delete, server-side search/filter/pagination, atomic activity history, frontend lead screens and real cross-tenant negative tests). Decision needed before pilot: provide Docker or a managed PostgreSQL instance so the skipped Testcontainers and live E2E checks can run, and provide Bitbucket/Jira access for remote sync.
+
+## 9. Phase 2A implementation report (2026-11-28)
+
+### 9.1 Implemented
+
+- **Backend:** tenant-scoped pipelines and stages, generic lead create/list/get/update/soft-delete, assignment to active workspace members only, stage changes within the lead's own pipeline, server-side search/pagination/stage/owner/unassigned filters, and atomic lead activity plus audit writes.
+- **Tenant and role policy:** all lead reads and mutations derive the tenant from the server-side session, verify the owning tenant on every resource, and enforce `LEAD_READ`, `LEAD_CREATE`, `LEAD_UPDATE`, `LEAD_ASSIGN`, `LEAD_DELETE` and `PIPELINE_CONFIGURE`. Employees can create and see/change only leads assigned to them; managers can assign; owners/admins can delete.
+- **Configuration:** new workspaces receive a default pipeline and stages from `app.defaults.pipeline-*` properties (reference six-stage Sales template), provisioned in the workspace-creation transaction. No property-specific or real-estate-specific field is hardcoded in the lead module.
+- **Frontend:** protected `/leads` list and `/leads/:leadId` detail routes, a Leads navigation item, API-backed table with search/stage/owner/unassigned filters and pagination, RHF+Zod create dialog, detail timeline, stage/assignment controls, confirmed soft-delete, and loading/empty/error/success states. UI role gates mirror the documented employee/manager/admin rules.
+- **API surface:** `GET/POST /api/v1/pipelines`, `POST /api/v1/pipelines/{id}/stages`, `PATCH /api/v1/pipelines/{id}/stages/{stageId}`, `GET/POST /api/v1/leads`, `GET/PATCH/DELETE /api/v1/leads/{id}`, `GET /api/v1/leads/{id}/activities`, `PATCH /api/v1/leads/{id}/stage`, and `PATCH /api/v1/leads/{id}/assign`.
+
+### 9.2 Important files changed
+
+- **Backend:** `backend/src/main/java/com/universalleads/modules/leads/**` (`api`, `application`, `domain`, `infrastructure`), `modules/identity/api/WorkspaceCreatedEvent.java`, `modules/identity/application/WorkspaceApplicationService.java`, `modules/authorization/api/MembershipLookup.java`, `modules/identity/application/MembershipLookupAdapter.java`, `backend/src/main/resources/application.yml`, and tests under `backend/src/test/java/com/universalleads/modules/leads/**` plus the extended `TenantIsolationIntegrationTest`.
+- **Frontend:** `frontend/src/features/leads/**`, `src/lib/api/leads.ts`, `src/lib/api/pipelines.ts`, `src/lib/api/types.ts`, `src/lib/queryKeys.ts`, `src/lib/validation.ts`, `src/lib/permissions.ts`, `src/app/App.tsx`, `src/components/AppShell.tsx`, and related tests/test setup.
+- **Docs/config:** `README.md`, `docs/IMPLEMENTATION_PLAN.md`, and `.env.example` (default pipeline configuration keys).
+
+### 9.3 Database migrations added
+
+- `backend/src/main/resources/db/migration/V2__pipelines_leads.sql` — creates `pipelines`, `pipeline_stages`, `leads` and `lead_activities` with composite tenant foreign keys, uniqueness constraints, tenant-scoped indexes, soft-delete consistency checks, and no seed or production data.
+
+### 9.4 Tests/builds run and actual results
+
+| Command | Result |
+| --- | --- |
+| `.\backend\mvnw.cmd -B -ntp test` (JAVA_HOME=Temurin 17) | `BUILD SUCCESS`; **40 tests run, 0 failures, 0 errors, 4 skipped**. The skipped tests are `TenantIsolationIntegrationTest` because Docker is unavailable (`disabledWithoutDocker = true`). |
+| `npm run typecheck` | Passed with no TypeScript errors. |
+| `npm run lint` | Passed with no warnings or errors. |
+| `npm test` (`vitest run`) | **9 files, 34 tests passed**. |
+| `npm run build` | Succeeded: 741 modules, `dist/index.html` + hashed assets (722.18 kB JS, 224.07 kB gzip). Non-fatal Zod comment warnings and the existing >500 kB chunk-size warning remain. |
+| `npm run test:e2e` | Spec written but **not executed**: Playwright browsers are not installed and no live backend/PostgreSQL was available. |
+| `docker compose -f infra/docker-compose.yml up --build` | **Not executed**: Docker is not installed. |
+
+### 9.5 Known limitations
+
+- Database-backed tests remain skipped; the `V2` SQL and JPA mappings have not been executed against PostgreSQL. No live HTTP end-to-end or browser smoke run has completed.
+- Server-side sorting is not exposed; list results use a fixed `createdAt DESC` order. Search, stage, owner, unassigned filtering and pagination are server-side.
+- Lead detail text editing is available through `PATCH /leads/{id}` but has no UI yet. Notes, sources, tags, the full editable activity timeline and the pipeline board are deferred to Phase 2B/3.
+- Activity persistence/timeline reads live in the `leads` module rather than a separate `modules/activities/**` package; the module split can be revisited if a second activity producer justifies it.
+- Default pipeline provisioning applies to workspaces created after this implementation; there is no backfill for workspaces created before `V2`.
+- Existing Phase 1 limitations still apply: no invitation email delivery, password reset, rate limiting, ownership transfer, RLS, or verified Docker/CI run. Remote Jira/Bitbucket sync is intentionally deferred and all work remains local.
+
+### 9.6 Recommended next phase
+
+First unblock database-backed verification by providing Docker or a managed PostgreSQL instance, then run the skipped Testcontainers isolation tests and the Playwright smoke flow. After those checks pass, proceed with **Phase 2B — sources, tags, notes and full activity timeline**. No remote sync or push is recommended until the user reverses the current keep-it-local decision.

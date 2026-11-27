@@ -21,6 +21,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
 
 import java.time.Clock;
 import java.time.Instant;
@@ -55,6 +56,8 @@ class WorkspaceApplicationServiceTest {
     private AuditService auditService;
     @Mock
     private CurrentContext currentContext;
+    @Mock
+    private ApplicationEventPublisher eventPublisher;
 
     private final Clock clock = Clock.fixed(Instant.parse("2026-11-28T10:00:00Z"), ZoneOffset.UTC);
     private WorkspaceApplicationService service;
@@ -62,7 +65,8 @@ class WorkspaceApplicationServiceTest {
     @BeforeEach
     void setUp() {
         service = new WorkspaceApplicationService(tenantRepository, membershipRepository, userRepository,
-                sessionRepository, sessionApplicationService, authorizationService, auditService, currentContext, clock);
+                sessionRepository, sessionApplicationService, authorizationService, auditService, currentContext,
+                eventPublisher, clock);
     }
 
     @Test
@@ -81,6 +85,10 @@ class WorkspaceApplicationServiceTest {
         verify(membershipRepository).save(captor.capture());
         assertThat(captor.getValue().getRole().name()).isEqualTo("OWNER");
         verify(auditService).record(any(), any(), anyString(), anyString(), any(), any(), any(), any());
+        ArgumentCaptor<com.universalleads.modules.identity.api.WorkspaceCreatedEvent> event =
+                ArgumentCaptor.forClass(com.universalleads.modules.identity.api.WorkspaceCreatedEvent.class);
+        verify(eventPublisher).publishEvent(event.capture());
+        assertThat(event.getValue().ownerUserId()).isEqualTo(userId);
     }
 
     @Test

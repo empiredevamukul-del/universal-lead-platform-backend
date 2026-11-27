@@ -21,3 +21,23 @@ export function canManageTeam(role: string | undefined): boolean {
 export function canReadAudit(role: string | undefined): boolean {
   return hasRole(role, 'ADMIN');
 }
+
+export function canReadLeads(role: string | undefined): boolean {
+  return hasRole(role, 'EMPLOYEE');
+}
+
+export function canCreateLeads(role: string | undefined): boolean {
+  return hasRole(role, 'EMPLOYEE');
+}
+
+export function canUpdateLead(role: string | undefined, isOwner: boolean): boolean {
+  return hasRole(role, 'MANAGER') || (hasRole(role, 'EMPLOYEE') && isOwner);
+}
+
+export function canAssignLeads(role: string | undefined): boolean {
+  return hasRole(role, 'MANAGER');
+}
+
+export function canDeleteLeads(role: string | undefined): boolean {
+  return hasRole(role, 'ADMIN');
+}

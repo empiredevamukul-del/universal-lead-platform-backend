@@ -14,6 +14,15 @@ import com.universalleads.modules.identity.infrastructure.MembershipRepository;
 import com.universalleads.modules.identity.infrastructure.SessionRepository;
 import com.universalleads.modules.identity.infrastructure.TenantRepository;
 import com.universalleads.modules.identity.infrastructure.UserAccountRepository;
+import com.universalleads.modules.leads.api.LeadQuery;
+import com.universalleads.modules.leads.api.LeadService;
+import com.universalleads.modules.leads.api.dto.LeadResponse;
+import com.universalleads.modules.leads.domain.LeadEntity;
+import com.universalleads.modules.leads.domain.PipelineEntity;
+import com.universalleads.modules.leads.domain.PipelineStageEntity;
+import com.universalleads.modules.leads.infrastructure.LeadRepository;
+import com.universalleads.modules.leads.infrastructure.PipelineRepository;
+import com.universalleads.modules.leads.infrastructure.PipelineStageRepository;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -66,6 +75,14 @@ class TenantIsolationIntegrationTest {
     private AuthorizationService authorizationService;
     @Autowired
     private WorkspaceService workspaceService;
+    @Autowired
+    private LeadService leadService;
+    @Autowired
+    private PipelineRepository pipelineRepository;
+    @Autowired
+    private PipelineStageRepository stageRepository;
+    @Autowired
+    private LeadRepository leadRepository;
 
     @AfterEach
     void clearSecurityContext() {
@@ -77,7 +94,8 @@ class TenantIsolationIntegrationTest {
         List<String> tables = jdbcTemplate.queryForList(
                 "select table_name from information_schema.tables where table_schema = 'public'", String.class);
 
-        assertThat(tables).contains("tenants", "users", "memberships", "sessions", "invitations", "audit_events");
+        assertThat(tables).contains("tenants", "users", "memberships", "sessions", "invitations", "audit_events",
+                "pipelines", "pipeline_stages", "leads", "lead_activities");
     }
 
     @Test
@@ -105,6 +123,41 @@ class TenantIsolationIntegrationTest {
 
         assertThatThrownBy(() -> workspaceService.switchWorkspace(tenantB.getId(), "csrf-token"))
                 .isInstanceOf(AppException.class);
+    }
+
+    @Test
+    void leadServiceCannotReadOrListOtherTenantsLeads() {
+        UserAccountEntity user = createUser("lead-scope-user@example.com");
+        TenantEntity tenantA = createTenant("lead-scope-a");
+        TenantEntity tenantB = createTenant("lead-scope-b");
+        createMembership(user, tenantA, DomainEnums.MembershipRole.OWNER);
+        createMembership(user, tenantB, DomainEnums.MembershipRole.OWNER);
+        Instant now = Instant.now();
+
+        PipelineEntity pipelineA = pipelineRepository.save(new PipelineEntity(
+                UUID.randomUUID(), tenantA.getId(), "Pipeline A", "ACTIVE", now, now));
+        PipelineEntity pipelineB = pipelineRepository.save(new PipelineEntity(
+                UUID.randomUUID(), tenantB.getId(), "Pipeline B", "ACTIVE", now, now));
+        PipelineStageEntity stageA = stageRepository.save(new PipelineStageEntity(
+                UUID.randomUUID(), tenantA.getId(), pipelineA.getId(), "New", 1, false, null, now, now));
+        PipelineStageEntity stageB = stageRepository.save(new PipelineStageEntity(
+                UUID.randomUUID(), tenantB.getId(), pipelineB.getId(), "New", 1, false, null, now, now));
+        LeadEntity leadA = leadRepository.save(new LeadEntity(
+                UUID.randomUUID(), tenantA.getId(), pipelineA.getId(), stageA.getId(), user.getId(),
+                "Tenant A lead", null, null, null, null, "INR", null, "ACTIVE", user.getId(), now, now, null));
+        LeadEntity leadB = leadRepository.save(new LeadEntity(
+                UUID.randomUUID(), tenantB.getId(), pipelineB.getId(), stageB.getId(), user.getId(),
+                "Tenant B lead", null, null, null, null, "INR", null, "ACTIVE", user.getId(), now, now, null));
+
+        SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(
+                new CurrentPrincipal(user.getId(), user.getEmail(), UUID.randomUUID(), tenantA.getId()), null, List.of()));
+
+        assertThat(leadService.get(leadA.getId()).lead().id()).isEqualTo(leadA.getId());
+        assertThatThrownBy(() -> leadService.get(leadB.getId())).isInstanceOf(AppException.class);
+        List<UUID> listedIds = leadService.list(new LeadQuery(0, 20, null, null, null, false)).items().stream()
+                .map(LeadResponse::id)
+                .toList();
+        assertThat(listedIds).contains(leadA.getId()).doesNotContain(leadB.getId());
     }
 
     private UserAccountEntity createUser(String email) {
