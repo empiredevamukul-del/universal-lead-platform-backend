@@ -1,0 +1,22 @@
+package com.universalleads.modules.authorization.api;
+
+public enum Permission {
+    WORKSPACE_CREATE,
+    WORKSPACE_READ,
+    WORKSPACE_UPDATE,
+    MEMBER_READ,
+    MEMBER_INVITE,
+    MEMBER_MANAGE,
+    AUDIT_READ,
+    LEAD_CREATE,
+    LEAD_READ,
+    LEAD_UPDATE,
+    LEAD_DELETE,
+    LEAD_ASSIGN,
+    PIPELINE_CONFIGURE,
+    CUSTOM_FIELD_CONFIGURE,
+    TASK_MANAGE,
+    REPORT_READ,
+    EXPORT_LEADS,
+    IMPORT_LEADS
+}
