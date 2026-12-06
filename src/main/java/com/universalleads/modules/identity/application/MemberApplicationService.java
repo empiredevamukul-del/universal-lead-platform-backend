@@ -7,6 +7,7 @@ import com.universalleads.modules.authorization.api.AuthorizationService;
 import com.universalleads.modules.authorization.api.Permission;
 import com.universalleads.modules.identity.api.MemberService;
 import com.universalleads.modules.identity.api.dto.AcceptInvitationRequest;
+import com.universalleads.modules.identity.api.dto.InvitationPreviewResponse;
 import com.universalleads.modules.identity.api.dto.InvitationResponse;
 import com.universalleads.modules.identity.api.dto.InviteMemberRequest;
 import com.universalleads.modules.identity.api.dto.MemberResponse;
@@ -15,9 +16,11 @@ import com.universalleads.modules.identity.domain.DomainEnums.MembershipRole;
 import com.universalleads.modules.identity.domain.DomainEnums.MembershipStatus;
 import com.universalleads.modules.identity.domain.InvitationEntity;
 import com.universalleads.modules.identity.domain.MembershipEntity;
+import com.universalleads.modules.identity.domain.TenantEntity;
 import com.universalleads.modules.identity.domain.UserAccountEntity;
 import com.universalleads.modules.identity.infrastructure.InvitationRepository;
 import com.universalleads.modules.identity.infrastructure.MembershipRepository;
+import com.universalleads.modules.identity.infrastructure.TenantRepository;
 import com.universalleads.modules.identity.infrastructure.UserAccountRepository;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -36,6 +39,7 @@ public class MemberApplicationService implements MemberService {
     private final MembershipRepository membershipRepository;
     private final UserAccountRepository userRepository;
     private final InvitationRepository invitationRepository;
+    private final TenantRepository tenantRepository;
     private final AuthorizationService authorizationService;
     private final AuditService auditService;
     private final CurrentContext currentContext;
@@ -47,6 +51,7 @@ public class MemberApplicationService implements MemberService {
             MembershipRepository membershipRepository,
             UserAccountRepository userRepository,
             InvitationRepository invitationRepository,
+            TenantRepository tenantRepository,
             AuthorizationService authorizationService,
             AuditService auditService,
             CurrentContext currentContext,
@@ -57,6 +62,7 @@ public class MemberApplicationService implements MemberService {
         this.membershipRepository = membershipRepository;
         this.userRepository = userRepository;
         this.invitationRepository = invitationRepository;
+        this.tenantRepository = tenantRepository;
         this.authorizationService = authorizationService;
         this.auditService = auditService;
         this.currentContext = currentContext;
@@ -137,12 +143,32 @@ public class MemberApplicationService implements MemberService {
     }
 
     @Override
+    @Transactional(readOnly = true)
+    public InvitationPreviewResponse previewInvitation(String token) {
+        InvitationEntity invitation = requireAcceptableInvitation(token);
+        TenantEntity tenant = tenantRepository.findById(invitation.getTenantId())
+                .orElseThrow(() -> AppException.notFound("INVITATION_NOT_FOUND", "Invitation is invalid or expired."));
+        return new InvitationPreviewResponse(
+                invitation.getId(),
+                tenant.getId(),
+                tenant.getName(),
+                tenant.getSlug(),
+                invitation.getEmail(),
+                invitation.getRole().name(),
+                invitation.getExpiresAt());
+    }
+
+    @Override
     @Transactional
     public MemberResponse acceptInvitation(AcceptInvitationRequest request) {
+        return acceptInvitation(request.token());
+    }
+
+    @Override
+    @Transactional
+    public MemberResponse acceptInvitation(String token) {
         UUID userId = currentContext.requireUserId();
-        InvitationEntity invitation = invitationRepository.findByTokenHash(tokenService.hash(request.token().trim()))
-                .filter(value -> value.isAcceptable(clock.instant()))
-                .orElseThrow(() -> AppException.notFound("INVITATION_NOT_FOUND", "Invitation is invalid or expired."));
+        InvitationEntity invitation = requireAcceptableInvitation(token);
         UserAccountEntity user = userRepository.findById(userId)
                 .orElseThrow(() -> AppException.unauthorized("AUTHENTICATION_REQUIRED", "Authentication is required."));
         if (!user.getEmail().equalsIgnoreCase(invitation.getEmail())) {
@@ -161,6 +187,12 @@ public class MemberApplicationService implements MemberService {
         auditService.record(invitation.getTenantId(), user.getId(), "INVITATION_ACCEPTED", "MEMBERSHIP", membership.getId(),
                 null, Map.of("role", membership.getRole().name()), null);
         return response(membership, user);
+    }
+
+    private InvitationEntity requireAcceptableInvitation(String token) {
+        return invitationRepository.findByTokenHash(tokenService.hash(token.trim()))
+                .filter(value -> value.isAcceptable(clock.instant()))
+                .orElseThrow(() -> AppException.notFound("INVITATION_NOT_FOUND", "Invitation is invalid or expired."));
     }
 
     private void ensureOwnerCanBeRemoved(UUID tenantId, MembershipRole role) {

@@ -1,6 +1,7 @@
 package com.universalleads.modules.identity.api;
 
 import com.universalleads.modules.identity.api.dto.AcceptInvitationRequest;
+import com.universalleads.modules.identity.api.dto.InvitationPreviewResponse;
 import com.universalleads.modules.identity.api.dto.InvitationResponse;
 import com.universalleads.modules.identity.api.dto.InviteMemberRequest;
 import com.universalleads.modules.identity.api.dto.MemberResponse;
@@ -17,5 +18,9 @@ public interface MemberService {
 
     MemberResponse update(UUID membershipId, UpdateMemberRequest request);
 
+    InvitationPreviewResponse previewInvitation(String token);
+
     MemberResponse acceptInvitation(AcceptInvitationRequest request);
+
+    MemberResponse acceptInvitation(String token);
 }

@@ -5,10 +5,10 @@ import com.universalleads.common.security.CurrentContext;
 import com.universalleads.common.security.CurrentPrincipal;
 import com.universalleads.modules.audit.api.AuditService;
 import com.universalleads.modules.identity.api.AuthService;
+import com.universalleads.modules.identity.api.dto.*;
 import com.universalleads.modules.identity.api.dto.LoginRequest;
 import com.universalleads.modules.identity.api.dto.LoginResult;
 import com.universalleads.modules.identity.api.dto.RegisterRequest;
-import com.universalleads.modules.identity.api.dto.SessionResponse;
 import com.universalleads.modules.identity.api.dto.UserResponse;
 import com.universalleads.modules.identity.domain.DomainEnums.UserStatus;
 import com.universalleads.modules.identity.domain.SessionEntity;
@@ -30,7 +30,7 @@ public class AuthApplicationService implements AuthService {
     private final UserAccountRepository userRepository;
     private final SessionRepository sessionRepository;
     private final PasswordEncoder passwordEncoder;
-    private final SessionApplicationService sessionApplicationService;
+    private final com.universalleads.modules.identity.application.SessionApplicationService sessionApplicationService;
     private final AuditService auditService;
     private final CurrentContext currentContext;
     private final Clock clock;
@@ -40,7 +40,7 @@ public class AuthApplicationService implements AuthService {
             UserAccountRepository userRepository,
             SessionRepository sessionRepository,
             PasswordEncoder passwordEncoder,
-            SessionApplicationService sessionApplicationService,
+            com.universalleads.modules.identity.application.SessionApplicationService sessionApplicationService,
             AuditService auditService,
             CurrentContext currentContext,
             Clock clock,
@@ -88,6 +88,8 @@ public class AuthApplicationService implements AuthService {
                 null, Map.of("outcome", "SUCCESS"), null);
         return result;
     }
+
+
 
     @Override
     @Transactional

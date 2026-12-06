@@ -44,7 +44,7 @@ class AuthApplicationServiceTest {
     @Mock
     private SessionRepository sessionRepository;
     @Mock
-    private SessionApplicationService sessionApplicationService;
+    private com.universalleads.modules.identity.application.SessionApplicationService sessionApplicationService;
     @Mock
     private AuditService auditService;
     @Mock
@@ -52,7 +52,7 @@ class AuthApplicationServiceTest {
 
     private final PasswordEncoder passwordEncoder = new BCryptPasswordEncoder(4);
     private final Clock clock = Clock.fixed(Instant.parse("2026-11-28T10:00:00Z"), ZoneOffset.UTC);
-    private AuthApplicationService service;
+    private com.universalleads.modules.identity.application.AuthApplicationService service;
 
     @BeforeEach
     void setUp() {

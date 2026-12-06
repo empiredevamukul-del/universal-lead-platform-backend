@@ -54,6 +54,8 @@ management:
 
 app:
   base-url: ${APP_BASE_URL:http://localhost:5173}
+  cors:
+    allowed-origins: ${APP_ALLOWED_ORIGINS:${APP_BASE_URL:http://localhost:5173}}
   security:
     cookie-name: ULP_SESSION
     session-hours: 12
@@ -73,5 +75,7 @@ springdoc:
   swagger-ui:
     path: /api/v1/swagger-ui.html
     enabled: ${SWAGGER_ENABLED:true}
+    csrf:
+      enabled: true
   default-consumes-media-type: application/json
   default-produces-media-type: application/json
