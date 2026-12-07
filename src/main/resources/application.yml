@@ -1,0 +1,81 @@
+spring:
+  application:
+    name: universal-lead-platform
+  profiles:
+    active: ${SPRING_PROFILES_ACTIVE:local}
+  datasource:
+    url: ${DATABASE_URL:jdbc:postgresql://localhost:5432/ulp}
+    username: ${DATABASE_USER:ulp}
+    password: ${DATABASE_PASSWORD:change-me-in-env}
+    hikari:
+      maximum-pool-size: 10
+      minimum-idle: 1
+      connection-timeout: 10000
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate.jdbc.time_zone: UTC
+      hibernate.format_sql: false
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    baseline-on-migrate: false
+  jackson:
+    time-zone: UTC
+  mvc:
+    problemdetails:
+      enabled: false
+  security:
+    filter:
+      dispatcher-types: async,error,request
+
+server:
+  port: ${SERVER_PORT:8080}
+  servlet:
+    context-path: /
+  error:
+    include-message: never
+    include-stacktrace: never
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
+  health:
+    diskspace:
+      enabled: false
+
+app:
+  base-url: ${APP_BASE_URL:http://localhost:5173}
+  cors:
+    allowed-origins: ${APP_ALLOWED_ORIGINS:${APP_BASE_URL:http://localhost:5173}}
+  security:
+    cookie-name: ULP_SESSION
+    session-hours: 12
+    invite-hours: 72
+    secure-cookie: ${SECURE_COOKIE:false}
+  defaults:
+    timezone: ${TIME_ZONE_DEFAULT:Asia/Kolkata}
+    locale: ${LOCALE_DEFAULT:en-IN}
+    pipeline-name: ${DEFAULT_PIPELINE_NAME:Sales}
+    pipeline-stages: ${DEFAULT_PIPELINE_STAGES:New,Qualified,Proposal,Negotiation,Converted,Lost}
+    pipeline-closed-stages: ${DEFAULT_PIPELINE_CLOSED_STAGES:Converted,Lost}
+
+springdoc:
+  api-docs:
+    path: /api/v1/api-docs
+    enabled: true
+  swagger-ui:
+    path: /api/v1/swagger-ui.html
+    enabled: ${SWAGGER_ENABLED:true}
+    csrf:
+      enabled: true
+  default-consumes-media-type: application/json
+  default-produces-media-type: application/json
