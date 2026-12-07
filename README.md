@@ -1,259 +1,272 @@
-# Backend - Local Development
+# Universal Lead Management Platform
 
-Spring Boot backend for the Universal Lead Management Platform.
+India-first, multi-tenant, configurable lead management SaaS. One workspace captures, organizes, assigns, tracks, follows up and converts leads across business verticals through tenant configuration rather than vertical-specific hardcoding.
 
-- Java: **17**
-- Spring Boot: **3.5.16**
-- Maven wrapper: **3.10.2** (see the IntelliJ note below)
-- Database: **PostgreSQL 16** via Docker Compose
-- Default HTTP port: **8080**
-- Default active profile: **local**
+**Current status:** Phase 1A/1B (setup, identity, tenancy, roles) and Phase 2A (tenant-scoped lead lifecycle, configurable pipelines and activity history) are implemented. See [docs/IMPLEMENTATION_PLAN.md](docs/IMPLEMENTATION_PLAN.md) for detailed status and known limitations.
+
+## Features (current)
+
+- Email/password registration and login with opaque, rotating server-side session cookies.
+- CSRF-protected mutating requests; no JWT stored in browser storage.
+- Multi-tenant workspaces: create a workspace, switch between workspaces, invite members.
+- Role-based access control with `resource:action` permissions enforced on the server.
+- Tenant-scoped leads with configurable pipelines and stages.
+- Lead assignment, search/filter, and activity history.
+- Audit log for tenant-sensitive actions.
+- Responsive React single-page app with route guards.
+
+## Tech stack
+
+| Layer | Technologies |
+| --- | --- |
+| Frontend | React 19, TypeScript, Vite 7, Material UI 7, TanStack Query 5, React Router 7, React Hook Form + Zod |
+| Frontend testing | Vitest, Testing Library, Playwright |
+| Backend | Java 17, Spring Boot 3.5, Spring Web, Security, Data JPA, Validation, Actuator |
+| Data | PostgreSQL 16, Flyway migrations, Hibernate (`ddl-auto: validate`) |
+| API docs | springdoc OpenAPI / Swagger UI |
+| Infrastructure | Docker, Docker Compose, Nginx |
+
+## Repository structure
+
+```text
+.
+├── backend/              Spring Boot application, Maven wrapper, Flyway migrations
+├── frontend/             React + TypeScript + Vite application
+├── infra/                Docker Compose stack (PostgreSQL, backend, frontend)
+├── docs/                 Product, architecture, database, security and plan documents
+├── .env.example          Example environment variables
+└── README.md
+```
+
+## Prerequisites
+
+| Tool | Version | Notes |
+| --- | --- | --- |
+| Node.js | >= 20.19 (22 LTS recommended) | Required for the frontend |
+| JDK | 17 | Required for the backend |
+| Docker Desktop | Current | Used for PostgreSQL and the full-stack Compose setup |
+| PostgreSQL | 16+ | Only if you prefer a local install over Docker |
+
+Optional: Playwright browsers for end-to-end tests (`npx playwright install chromium`).
 
 ---
 
-## 1. Prerequisites
+## Run locally (recommended for development)
 
-### Required
+The frontend dev server proxies `/api` and `/actuator` to `http://localhost:8080`, so run the backend and frontend side by side.
 
-1. **JDK 17** on `PATH`:
-
-   ```powershell
-   java -version
-   ```
-
-   Should show Java 17.x.
-
-2. **Docker Desktop**, running. The backend requires PostgreSQL on `localhost:5432`.
-
-3. **Maven**:
-   - Command line: use the wrapper `.\mvnw.cmd`, or your installed Maven.
-   - IntelliJ 2023.3: use installed **Maven 3.9.11**, not the 3.10.2 wrapper. See [section 4](#4-run-from-intellij-idea).
-
-> On this development machine the Windows `postgresql-x64-19` service is not usable
-> because the server binaries `postgres.exe` / `pg_ctl.exe` are missing. Use the Docker
-> Compose database instead.
-
----
-
-## 2. Create local environment files
-
-Both files are git-ignored and must be created locally. Use the same database values in both
-so IntelliJ, the CLI, and Docker Compose all agree.
-
-### `backend/.env`
-
-Used by the existing IntelliJ `BackendApplication` run configuration:
-
-```powershell
-@"
-SPRING_PROFILES_ACTIVE=local
-DATABASE_URL=jdbc:postgresql://localhost:5432/ulp
-DATABASE_USER=ulp
-DATABASE_PASSWORD=ulp-local-password
-SERVER_PORT=8080
-APP_BASE_URL=http://localhost:5173
-SECURE_COOKIE=false
-SWAGGER_ENABLED=true
-"@ | Set-Content -Path .\backend\.env
-```
-
-### `infra/.env`
-
-Docker Compose reads `.env` from the `infra/` directory. This overrides the Compose defaults
-so the container is created with credentials that match `application-local.yml`:
-
-```powershell
-@"
-DATABASE_NAME=ulp
-DATABASE_USER=ulp
-DATABASE_PASSWORD=ulp-local-password
-"@ | Set-Content -Path .\infra\.env
-```
-
-> The root `.env.example` uses `change-me-in-env`; for this local setup use
-> `ulp-local-password` instead. Never commit real credentials.
-
-These values match `application-local.yml`, which already defaults to:
-
-```yaml
-username: ${DATABASE_USER:ulp}
-password: ${DATABASE_PASSWORD:ulp-local-password}
-```
-
-So the CLI works even if no `.env` file is loaded.
-
----
-
-## 3. Start PostgreSQL
-
-Run this from the **repository root**, not from `backend/`:
+### 1. Start PostgreSQL
 
 ```powershell
 docker compose -f infra/docker-compose.yml up -d db
 ```
 
-Wait until the container is healthy:
+This starts PostgreSQL on `localhost:5432` with database `ulp`, user `ulp` and password `dev-only-change-me`.
 
-```powershell
-docker compose -f infra/docker-compose.yml ps
-```
+> If you already run PostgreSQL locally on port 5432, stop that service first or change the published port in `infra/docker-compose.yml`.
 
-Expected status: `Up ... (healthy)`.
+### 2. Start the backend
 
-| Setting | Value |
-| --- | --- |
-| Host | `localhost` |
-| Port | `5432` |
-| Database | `ulp` |
-| User | `ulp` |
-| Password | `ulp-local-password` |
-
-These are disposable local development credentials. Do not use them in deployed environments.
-
----
-
-## 4. Run from IntelliJ IDEA
-
-1. Open this directory as the **IntelliJ project**:
-
-   ```text
-   E:\Empire\universal-lead-platform\backend
-   ```
-
-   Do **not** open the repository root; the Maven `pom.xml` lives in `backend/`.
-
-2. Set **Project SDK** to JDK 17:
-
-   ```text
-   File -> Project Structure -> Project -> SDK -> 17
-   ```
-
-3. Set IntelliJ to use the installed Maven 3.9.11:
-
-   ```text
-   File -> Settings -> Build, Execution, Deployment -> Build Tools -> Maven
-   Maven home path: C:\Program Files\Apache Software Foundation\apache-maven-3.9.11
-   ```
-
-   This is necessary because IntelliJ 2023.3 cannot import the project with the current
-   Maven 3.10.2 wrapper. The failure appears in the IntelliJ log as:
-
-   ```text
-   Error in maven config parsing
-   MavenProcessCanceledException: Unable to create injector ...
-   ArtifactHandlerManager ... DefaultArtifactFactory
-   ```
-
-   When that import fails, IntelliJ compiles without dependencies and reports:
-
-   ```text
-   java: package org.springframework.boot does not exist
-   ```
-
-   Alternative fix: change `backend/.mvn/wrapper/maven-wrapper.properties` to use
-   `apache-maven-3.9.11-bin.zip` instead of `3.10.2`.
-
-4. Reload Maven:
-
-   ```text
-   Maven tool window -> Reload All Maven Projects
-   ```
-
-   Or right-click `pom.xml` -> **Maven** -> **Reload project**.
-
-5. Select the existing **`BackendApplication`** run configuration and click Run.
-
-   The configuration loads `backend/.env`. If you create a new one, set its env file to
-   `$PROJECT_DIR$/.env` and make sure the working module is `backend`.
-
-6. Stop the app with the red Stop button.
-
----
-
-## 5. Run from the terminal
-
-From the repository root:
+Windows PowerShell:
 
 ```powershell
 cd backend
-.\mvnw.cmd -B -ntp -DskipTests compile
-.\mvnw.cmd -B -ntp spring-boot:run
+$env:DATABASE_PASSWORD = "dev-only-change-me"
+.\mvnw.cmd spring-boot:run
 ```
 
-Or directly:
+macOS/Linux:
+
+```bash
+cd backend
+DATABASE_PASSWORD=dev-only-change-me ./mvnw spring-boot:run
+```
+
+The backend starts on `http://localhost:8080`:
+
+- Health: `http://localhost:8080/actuator/health`
+- Swagger UI: `http://localhost:8080/api/v1/swagger-ui.html`
+- OpenAPI JSON: `http://localhost:8080/api/v1/api-docs`
+
+Flyway applies the schema migrations automatically on startup.
+
+### 3. Start the frontend
 
 ```powershell
-.\backend\mvnw.cmd -B -ntp -f .\backend\pom.xml spring-boot:run
+cd frontend
+npm ci
+npm run dev
 ```
 
-Stop with `Ctrl+C`.
+Open **http://localhost:5173**. The app redirects unauthenticated users to `/login`, where you can register a new account and workspace.
 
-To run tests:
-
-```powershell
-.\backend\mvnw.cmd -B -ntp test
-```
+> **Windows note:** if PowerShell blocks `npm` with an execution-policy error, use `npm.cmd` (for example `npm.cmd run dev`) or run `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` once.
 
 ---
 
-## 6. Verify the app is running
+## Full stack with Docker Compose
 
-Health endpoint:
-
-```text
-http://localhost:8080/actuator/health
+```powershell
+docker compose -f infra/docker-compose.yml up --build
 ```
 
-Expected response:
+| Service | URL |
+| --- | --- |
+| Frontend (Nginx) | http://localhost:5173 |
+| Backend API | http://localhost:8080 |
+| PostgreSQL | localhost:5432 |
 
-```json
-{"status":"UP","groups":["liveness","readiness"]}
-```
-
-Swagger UI:
-
-```text
-http://localhost:8080/api/v1/swagger-ui.html
-```
-
-On a fresh database, startup runs Flyway migrations `V1__identity_tenancy.sql` and
-`V2__pipelines_leads.sql`, then Hibernate validates the schema.
+Stop the stack with `docker compose -f infra/docker-compose.yml down`. Add `-v` to also delete the database volume.
 
 ---
 
-## 7. Common problems
+## Configuration
 
-| Symptom | Cause | Fix |
+Copy `.env.example` to `.env` and adjust values for your environment. Never commit real credentials.
+
+| Variable | Default | Purpose |
 | --- | --- | --- |
-| `Connection to localhost:5432 refused` | Docker Desktop or the Postgres container is not running | Start Docker Desktop, then `docker compose -f infra/docker-compose.yml up -d db` |
-| `password authentication failed for user "ulp"` | Credentials do not match between `.env` files and the container | Ensure `backend/.env`, `infra/.env`, and `application-local.yml` use `ulp` / `ulp-local-password`; then recreate the volume (below) |
-| `java: package org.springframework.boot does not exist` | IntelliJ did not import Maven dependencies | Reload Maven with Maven 3.9.11, not the 3.10.2 wrapper; rebuild project |
-| `Error in maven config parsing` in the IntelliJ log | IntelliJ 2023.3 is incompatible with Maven 3.10.2 | Set Maven home to installed 3.9.11, or pin the wrapper to 3.9.11, then reload |
-| `Web server failed to start. Port 8080 was already in use.` | Another process owns port 8080 | Stop it, or change `SERVER_PORT` in `backend/.env` |
-| Flyway validation fails after editing a migration | Migration checksum changed after it was applied | Use a new migration version, or recreate the local DB (below) |
+| `SPRING_PROFILES_ACTIVE` | `local` | Spring profile (`local` for development, `prod` in Docker Compose) |
+| `DATABASE_URL` | `jdbc:postgresql://localhost:5432/ulp` | JDBC connection URL |
+| `DATABASE_USER` | `ulp` | Database user |
+| `DATABASE_PASSWORD` | `change-me-in-env` | Database password |
+| `SECURE_COOKIE` | `false` | Sets the `Secure` flag on the session cookie (enable behind HTTPS) |
+| `APP_BASE_URL` | `http://localhost:5173` | Frontend base URL used for links/invitations |
+| `TIME_ZONE_DEFAULT` | `Asia/Kolkata` | Default workspace time zone |
+| `LOCALE_DEFAULT` | `en-IN` | Default workspace locale |
+| `DEFAULT_PIPELINE_NAME` | `Sales` | Name of the pipeline created for new tenants |
+| `DEFAULT_PIPELINE_STAGES` | `New,Qualified,Proposal,Negotiation,Converted,Lost` | Default pipeline stages |
+| `DEFAULT_PIPELINE_CLOSED_STAGES` | `Converted,Lost` | Stages treated as closed |
+| `SWAGGER_ENABLED` | `true` | Enable/disable Swagger UI |
+| `SERVER_PORT` | `8080` | Backend HTTP port |
 
-Recreate the local database (destructive, local data only):
+> Spring Boot does not load `.env` automatically. Export the variables in your shell, pass them to Docker Compose, or configure them in your IDE run configuration.
 
-```powershell
-docker compose -f infra/docker-compose.yml down -v
-docker compose -f infra/docker-compose.yml up -d db
-```
+### Matching database credentials
+
+The Compose database and the backend's `local` profile have different fallback passwords:
+
+- Compose: `dev-only-change-me`
+- Backend `application-local.yml`: `ulp-local-password`
+
+Either set `DATABASE_PASSWORD` when starting the backend (as shown above), or create `infra/.env` with `DATABASE_PASSWORD=ulp-local-password` before starting Compose. Keeping them aligned avoids authentication failures on startup.
 
 ---
 
-## 8. Useful commands
+## Frontend scripts
 
-From the repository root:
+Run from the `frontend/` directory:
+
+| Command | Description |
+| --- | --- |
+| `npm run dev` | Start Vite dev server on port 5173 |
+| `npm run build` | Type-check and build production assets into `dist/` |
+| `npm run preview` | Preview the production build |
+| `npm run lint` | Run ESLint |
+| `npm run typecheck` | Run TypeScript without emitting files |
+| `npm test` | Run Vitest unit tests once |
+| `npm run test:watch` | Run Vitest in watch mode |
+| `npm run test:e2e` | Run Playwright tests (requires browsers) |
+
+Install Playwright browsers once:
 
 ```powershell
-# Start / stop database
-docker compose -f infra/docker-compose.yml up -d db
-docker compose -f infra/docker-compose.yml stop db
-
-# Remove database and volume
-docker compose -f infra/docker-compose.yml down -v
-
-# Build and test backend
-.\backend\mvnw.cmd -B -ntp -f .\backend\pom.xml -DskipTests compile
-.\backend\mvnw.cmd -B -ntp -f .\backend\pom.xml test
+cd frontend
+npx playwright install chromium
 ```
+
+## Backend commands
+
+Run from the `backend/` directory:
+
+| Command | Description |
+| --- | --- |
+| `.\mvnw.cmd test` | Run backend tests (`./mvnw test` on macOS/Linux) |
+| `.\mvnw.cmd spring-boot:run` | Run the application locally |
+| `.\mvnw.cmd package` | Build the executable JAR into `target/` |
+
+Set `JAVA_HOME` to a JDK 17 installation if the wrapper picks up a different JDK.
+
+---
+
+## Opening the project in IntelliJ IDEA
+
+The repository is a multi-root project with two independent builds. IntelliJ should be opened on **`backend/`** for the Spring Boot project; the frontend is a separate npm project.
+
+1. **Open the backend**
+   - Open the `backend` directory (the Maven `pom.xml` lives there, not at the repository root).
+   - Set **File → Project Structure → Project SDK** to JDK 17.
+   - IntelliJ 2023.x cannot import the Maven **3.10.2** wrapper. Set **Settings → Build, Execution, Deployment → Build Tools → Maven → Maven home path** to a local Maven 3.9.x installation, then **Reload All Maven Projects**. Without this, IntelliJ reports errors such as `java: package org.springframework.boot does not exist`.
+   - Alternatively, change `backend/.mvn/wrapper/maven-wrapper.properties` to `apache-maven-3.9.11-bin.zip` (the CLI wrapper works fine with 3.10.2).
+   - Run `com.universalleads.BackendApplication` with `DATABASE_PASSWORD=dev-only-change-me` in the run configuration's environment variables.
+2. **Frontend**
+   - Enable the **JavaScript and TypeScript** and **Node.js** plugins.
+   - Set **Settings → Languages & Frameworks → Node.js** to your Node 20.19+/22 installation.
+   - Run `npm ci` and `npm run dev` from the built-in terminal, or add an npm run configuration for `dev`.
+3. Make sure PostgreSQL is running before starting the backend.
+
+See [backend/README.md](backend/README.md) for a more detailed IntelliJ setup and troubleshooting guide.
+
+---
+
+## API overview
+
+All endpoints are versioned under `/api/v1`. Authentication uses the `ULP_SESSION` HttpOnly cookie, and mutating requests require the `X-XSRF-TOKEN` header obtained from `/api/v1/auth/csrf`.
+
+Main resource groups:
+
+- `/auth` — register, login, logout, current session, CSRF token
+- `/workspaces` — create, list and switch workspaces
+- `/members` and invitations — team management and roles
+- `/pipelines` — tenant pipelines and stages
+- `/leads` — lead CRUD, assignment, search/filter, activity history
+- `/audit` — audit events
+
+Explore the live schema in Swagger UI at `/api/v1/swagger-ui.html`.
+
+---
+
+## Database migrations
+
+Flyway migrations live in `backend/src/main/resources/db/migration`:
+
+- `V1__identity_tenancy.sql` — users, workspaces, memberships, roles, sessions, audit
+- `V2__pipelines_leads.sql` — pipelines, stages, leads, activity history
+
+Hibernate runs in `validate` mode, so entities and migrations must stay in sync.
+
+---
+
+## Documentation
+
+- [Product requirements](docs/PRODUCT_REQUIREMENTS.md)
+- [Architecture and UI outline](docs/ARCHITECTURE.md)
+- [Database design and ERD](docs/DATABASE_DESIGN.md)
+- [Security and tenant isolation plan](docs/SECURITY.md)
+- [Phased implementation plan and status](docs/IMPLEMENTATION_PLAN.md)
+
+## Scope notes
+
+- Real estate is a **reference tenant configuration**, not the core domain. Common lead fields remain generic; vertical-specific attributes such as property type or bedrooms are tenant-defined custom fields.
+- The backend is a modular monolith. Planned modules include `identity`, `tenancy`, `authorization`, `leads`, `pipeline`, `activities`, `tasks`, `customfields`, `dashboards`, `notifications`, `audit`, `integrations`, `billing` (future) and `common`.
+- Deployment target is Docker Compose for local development. No Kubernetes, Kafka or microservices without a documented need.
+
+## Security notes
+
+- Only placeholder values live in `.env.example`; never commit real credentials or production seed data.
+- The active tenant is derived from the authenticated server-side session, never from client-supplied headers or body fields.
+- UI permission checks are UX only; authorization is enforced in backend services.
+- Session cookies are HttpOnly, rotating and server-side; CSRF protection is enabled for cookie-authenticated mutations.
+- Enable `SECURE_COOKIE=true` whenever the app is served over HTTPS.
+
+## Troubleshooting
+
+| Symptom | Fix |
+| --- | --- |
+| `npm` cannot be loaded because running scripts is disabled | Use `npm.cmd`, or run `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` |
+| Backend fails with a database authentication error | Ensure `DATABASE_PASSWORD` matches the Compose database password (see [Matching database credentials](#matching-database-credentials)) |
+| Port 5432 already in use | Stop the local PostgreSQL service or change the published port in `infra/docker-compose.yml` |
+| `Cannot connect to the Docker daemon` | Start Docker Desktop and wait for the engine to be ready |
+| Vite starts but API calls fail | Confirm the backend is running on port 8080; Vite proxies `/api` there |
+| Playwright cannot find a browser | Run `npx playwright install chromium` |
+| Backend uses Java 8 | Set `JAVA_HOME` or the IntelliJ project SDK to JDK 17 |

@@ -1,0 +1,35 @@
+image: node:22
+
+caches:
+  maven:
+    key:
+      files:
+        - backend/pom.xml
+    path: /root/.m2/repository
+  npm:
+    key:
+      files:
+        - frontend/package-lock.json
+    path: /root/.npm
+
+pipelines:
+  default:
+    - step:
+        name: Backend verify (unit + architecture tests)
+        image: maven:3.9.9-eclipse-temurin-17
+        caches:
+          - maven
+        script:
+          - cd backend
+          - mvn -B -ntp verify
+    - step:
+        name: Frontend lint, typecheck, test, build
+        caches:
+          - npm
+        script:
+          - cd frontend
+          - npm ci
+          - npm run lint
+          - npm run typecheck
+          - npm test
+          - npm run build

@@ -1,0 +1,23 @@
+# Disposable local configuration only. Never use these values in a deployed environment.
+spring:
+  datasource:
+    url: ${DATABASE_URL:jdbc:postgresql://localhost:5432/ulp}
+    username: ${DATABASE_USER:ulp}
+    password: ${DATABASE_PASSWORD:ulp-local-password}
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    show-sql: false
+
+logging:
+  level:
+    com.universalleads: DEBUG
+    org.springframework.security: INFO
+
+app:
+  security:
+    secure-cookie: false
+
+springdoc:
+  swagger-ui:
+    enabled: true
