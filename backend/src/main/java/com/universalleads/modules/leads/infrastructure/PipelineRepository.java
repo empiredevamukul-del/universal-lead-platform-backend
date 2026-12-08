@@ -11,6 +11,8 @@ public interface PipelineRepository extends JpaRepository<PipelineEntity, UUID> 
 
     List<PipelineEntity> findByTenantIdAndStatusOrderByNameAsc(UUID tenantId, String status);
 
+    List<PipelineEntity> findByTenantIdOrderByCreatedAtAsc(UUID tenantId);
+
     Optional<PipelineEntity> findByIdAndTenantId(UUID id, UUID tenantId);
 
     boolean existsByTenantIdAndNameIgnoreCase(UUID tenantId, String name);

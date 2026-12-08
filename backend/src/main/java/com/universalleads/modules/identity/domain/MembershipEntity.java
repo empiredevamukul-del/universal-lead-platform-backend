@@ -37,6 +37,12 @@ public class MembershipEntity {
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
 
+    @Column(name = "on_leave", nullable = false)
+    private boolean onLeave;
+
+    @Column(name = "checked_in", nullable = false)
+    private boolean checkedIn;
+
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
 
@@ -52,6 +58,15 @@ public class MembershipEntity {
         this.status = status;
         this.createdAt = createdAt;
         this.updatedAt = updatedAt;
+        this.onLeave = false;
+        this.checkedIn = true;
+    }
+
+    public MembershipEntity(UUID id, UUID tenantId, UUID userId, MembershipRole role, MembershipStatus status,
+                            boolean onLeave, boolean checkedIn, Instant createdAt, Instant updatedAt) {
+        this(id, tenantId, userId, role, status, createdAt, updatedAt);
+        this.onLeave = onLeave;
+        this.checkedIn = checkedIn;
     }
 
     public UUID getId() {
@@ -76,6 +91,19 @@ public class MembershipEntity {
 
     public Instant getUpdatedAt() {
         return updatedAt;
+    }
+
+    public boolean isOnLeave() { return onLeave; }
+    public boolean isCheckedIn() { return checkedIn; }
+
+    public void setAvailability(Boolean onLeave, Boolean checkedIn, Instant now) {
+        if (onLeave != null) {
+            this.onLeave = onLeave;
+        }
+        if (checkedIn != null) {
+            this.checkedIn = checkedIn;
+        }
+        this.updatedAt = now;
     }
 
     public void changeRole(MembershipRole role, Instant now) {

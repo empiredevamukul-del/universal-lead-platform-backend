@@ -8,11 +8,13 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 import java.math.BigDecimal;
+import java.time.Instant;
+import java.util.Map;
 import java.util.UUID;
 
 public record CreateLeadRequest(
         @NotBlank
-        @Size(min = 2, max = 200)
+        @Size(min = 2, max = 150)
         String name,
         @Size(max = 40)
         String phone,
@@ -31,6 +33,24 @@ public record CreateLeadRequest(
         @Pattern(regexp = "^[A-Z]{3}$")
         String currency,
         @Size(max = 500)
-        String preferredLocation
+        String preferredLocation,
+        @Size(max = 200)
+        String company,
+        UUID sourceId,
+        UUID campaignId,
+        @Pattern(regexp = "^(LOW|MEDIUM|HIGH)$")
+        String priority,
+        Instant nextFollowupAt,
+        @Size(max = 200)
+        String site,
+        Boolean roundRobin,
+        Boolean forceCreate,
+        Map<String, Object> formAnswers
 ) {
+    public CreateLeadRequest(String name, String phone, String email, UUID pipelineId, UUID stageId,
+                             UUID ownerId, BigDecimal budgetMin, BigDecimal budgetMax, String currency,
+                             String preferredLocation) {
+        this(name, phone, email, pipelineId, stageId, ownerId, budgetMin, budgetMax, currency,
+                preferredLocation, null, null, null, null, null, null, null, null, null);
+    }
 }

@@ -8,6 +8,11 @@ public record MemberResponse(
         String email,
         String fullName,
         String role,
-        String status
+        String status,
+        boolean onLeave,
+        boolean checkedIn
 ) {
+    public MemberResponse(UUID membershipId, UUID userId, String email, String fullName, String role, String status) {
+        this(membershipId, userId, email, fullName, role, status, false, true);
+    }
 }

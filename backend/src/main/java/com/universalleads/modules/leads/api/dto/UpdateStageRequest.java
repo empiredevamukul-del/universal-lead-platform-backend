@@ -16,6 +16,11 @@ public record UpdateStageRequest(
         @NotNull
         Boolean closed,
         @Pattern(regexp = "^#[0-9A-Fa-f]{6}$")
-        String color
+        String color,
+        @Pattern(regexp = "^(OPEN|CONVERTED|LOST)$")
+        String stageType
 ) {
+    public UpdateStageRequest(String name, Integer position, Boolean closed, String color) {
+        this(name, position, closed, color, null);
+    }
 }

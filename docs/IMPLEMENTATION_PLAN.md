@@ -349,3 +349,49 @@ Proceed with **Phase 2A — minimal tenant-scoped lead lifecycle** (`V2` migrati
 ### 9.6 Recommended next phase
 
 First unblock database-backed verification by providing Docker or a managed PostgreSQL instance, then run the skipped Testcontainers isolation tests and the Playwright smoke flow. After those checks pass, proceed with **Phase 2B — sources, tags, notes and full activity timeline**. No remote sync or push is recommended until the user reverses the current keep-it-local decision.
+
+## 10. BRD All Leads implementation report (2026-12-09)
+
+Implemented against `BRD_Lead_Management_All_Leads (2).docx` (v1.0, 08 Dec 2026) in the split repositories: backend at `Repos/universal-lead-platform-backend/backend`, frontend at `Repos/universal-lead-platform-frontend`. The earlier monorepo CSRF fixes were first synced into both clones (they were at the pre-fix snapshot).
+
+### 10.1 Implemented
+
+- **All Leads page (BRD §2–§3):** "Lead Management / Track and manage leads from all sources" header, Download All / Bulk Import / + Add lead (role-gated), 400 ms debounced server search incl. phone-format-insensitive matching (FR-24), five AND-combined multi-select filters (dates with IST presets + custom range, sources, statuses, assignees with in-list search + Unassigned, campaigns scoped by selected source), quick tabs All/Unassigned/Untouched/Converted/Lost with counts refreshing every 60 s, URL-persisted state, sticky table (Lead/Client/Source/Assigned To + follow-up/Created At in IST/Status/Actions), server sorting and pagination with "Showing x–y of N leads", per-row status pill (Lost requires a reason, Converted read-only), three-dot menu (open side panel, open full page, edit, assign, schedule follow-up, Call via `tel:` + logged, WhatsApp `wa.me`, soft-delete), bulk-actions bar (assign incl. round-robin pool, status, follow-up, export selected, delete), and an enhanced lead detail page (Call/WhatsApp/Email/More header, assignment & follow-up summary, Up next, contact, source/campaign/external ref, form answers, stage buttons, note form, activity timeline). Board view and column settings were **cancelled in the BRD itself (§3.8 annotation)** and are not built.
+- **Lead form (§3.3–§3.4):** BRD Add/Edit dialog (source gear for Admins, priority, Assign-To incl. Auto round-robin, future follow-up validation, Site), phone normalisation to international format (FR-14), duplicate warning with open-existing/continue (FR-19), and required phone-or-email validation (FR-12).
+- **Bulk import (§3.3, FR-10–FR-17):** four-step wizard (upload xlsx/xls/csv ≤5 MB/10,000 rows, review with per-row errors + error-report download + per-duplicate Skip/Update/Import-anyway, assign owners by round-robin pool/single/file column/unassigned, commit summary), template download (Leads + Instructions sheets, Appendix A), import-batch tagging and `Created by Bulk Import` activity.
+- **Export (§3.2, FR-04–FR-09):** filtered Excel export with the BRD columns and IST filename; enforced `EXPORT_LEADS` permission plus audit rows (user/time/filters/row count); over 10,000 rows runs as a background export job with polling download.
+- **Capture pipeline (§4):** webhook receivers for Meta, WhatsApp, Google, LinkedIn, Website and IndiaMART (`POST /api/v1/webhooks/{provider}` + Meta verification GET), per-provider secret generated from the Integrations screen (only the SHA-256 hash is stored), raw-payload storage, normalisation, phone/email validation with failed-event storage, duplicate detection by phone/email (activity on the existing lead, original assignee kept), source/campaign auto-resolution, external-ID idempotency, and round-robin assignment. `GET/POST /api/v1/integrations` backs the Integrations screen (webhook URL, connected status, last received).
+- **Round robin (§5, FR-46–FR-58):** priority-ordered rules with source/campaign conditions and a default rule, weighted pools, atomic pointer move via `SELECT … FOR UPDATE` storing the last assignee ID, eligibility (active member, not on leave, optional checked-in/working-hours Mon–Sat 09:00–19:00 IST/maximum untouched), fallback manager or leave-unassigned, drag-reorder, create/edit dialog, dry-run Test button, employees' on-leave/checked-in flags (Team page + top-bar Check in), and a 5-minute retry job for unassigned leads (FR-52).
+- **Masters (§1.3/§6):** Lead Sources page (seeded defaults on workspace creation + migration backfill), Lead Statuses page managing the default pipeline's stages with OPEN/CONVERTED/LOST types, campaigns auto-created from capture/import and listed for filters. New workspaces now receive the BRD 8-stage default pipeline (New, Contacted, 1st Call Done, Prospect, Proposal Sent, RNR, Converted, Lost); existing pipelines keep their stages with types backfilled by name.
+- **Permissions (§8)** are enforced server-side: Sales Executives see only their own leads and cannot export/import/delete/assign; Managers can import/export/assign; only Admins/Owners manage sources, statuses, rules and integrations and delete leads.
+
+### 10.2 Important files changed
+
+- **Backend:** `db/migration/V3__all_leads_brd.sql`, `modules/leads/**` (new source/campaign/rule/import/export/integration/webhook services and controllers, extended lead lifecycle), `modules/authorization/**` (member availability lookup, Manager import permission), `modules/identity/**` (on-leave/checked-in membership flags + self-availability endpoint), `SecurityConfig` (public webhook routes), `application.yml` (BRD default stages, 5 MB multipart), `pom.xml` (Apache POI).
+- **Frontend:** `features/leads/LeadsPage.tsx` (All Leads rewrite), `LeadFormDialog.tsx`, `BulkImportDialog.tsx`, `LeadDetailPage.tsx`, `features/settings/{LeadSourcesPage,LeadStatusesPage,AssignmentRulesPage,IntegrationsPage}.tsx`, `components/AppShell.tsx` (BRD menu + Check in), `lib/api/{leads,lookups,client,types}.ts`, `lib/{validation,permissions,queryKeys,formatDate}.ts`, `features/team/TeamPage.tsx` (availability switches), routes in `app/App.tsx`.
+
+### 10.3 Database migrations added
+
+- `V3__all_leads_brd.sql` — membership availability flags, `stage_type`, `lead_sources`, `campaigns`, `assignment_rules` (+ members), `import_batches`, `export_jobs`, `lead_integrations`, `webhook_events`, extended `leads` columns (company/source/campaign/external ref/form answers/priority/assignment/follow-up/last-activity/converted/lost reason/batch/site), activity `message`, indexes and the untouched backfill. Verified live against PostgreSQL 16.16 (Flyway applied cleanly after fixing an initial `ADD CONSTRAINT` syntax error; the failed attempt rolled back with no partial state).
+
+### 10.4 Tests/builds run and actual results
+
+| Command | Result |
+| --- | --- |
+| Backend `mvnw test` (JDK 17) | **BUILD SUCCESS — 49 tests run, 0 failures, 0 errors, 4 skipped** (Docker-gated isolation tests). New: phone normaliser, round-robin rotation/leave/fallback, provisioner seeding. |
+| Frontend `npm run typecheck` / `npm run lint` | Clean. |
+| Frontend `npm test` (`vitest run --pool=forks --maxWorkers=1`) | **9 files, 36 tests passed** (serial workers used; this machine is slow under parallel workers — `testTimeout` raised to 20 s and async-util timeout to 10 s). |
+| Frontend `npm run build` | Succeeded: 824 modules, JS 847.74 kB (258.26 kB gzip); pre-existing >500 kB chunk warning remains. |
+| Live API smoke (PostgreSQL 16.16 + backend on 8080 + Vite on 5173) | Login/workspace switch, seeded sources, rule create + dry-run test, 4-lead round-robin split (owner/viewer alternating) with `LEAD_AUTO_ASSIGNED` activity, duplicate 409 + force-create, follow-up + note, Lost-reason requirement, bulk assign, Excel export, template sheets, CSV import review/commit counts (1 imported / 1 skipped duplicate / 1 failed), WhatsApp webhook create + idempotent retry + wrong-secret 403, and employee 403s for other-assignee filter/export/delete all passed. A follow-up recheck **passed** after fixes for three defects found by this smoke: PostgreSQL unknown-type parameters for null date/batch params (sentinel values + boolean guards), counts result unwrapping (`List<Object[]>`), and phone-search clause grouping (FR-24). |
+| New-workspace check | Fresh workspace provisions the BRD 8 stages with correct OPEN/CONVERTED/LOST types and 11 default sources. |
+| Playwright E2E / Docker Compose | Still not executed: Playwright browsers and Docker are not installed. |
+
+### 10.5 Known limitations
+
+- Meta Lead Ads webhooks carry IDs only; fetching lead data via the Graph API (page access token) is not built — the receiver accepts enriched flat payloads. IndiaMART API polling (10-minute) is not built; use webhook forwarding.
+- No in-app notification bell/push: assignees are notified via activity/audit records only (FR-43/FR-52 notification steps are partially met).
+- Managers see all workspace leads (there is no team hierarchy in the data model yet, so §8 "Team" scoping equals workspace scope); Q8 remains open.
+- Check-in is a manual top-bar toggle, not an attendance system; working-hours eligibility uses a fixed Mon–Sat 09:00–19:00 IST window.
+- Export/import >10,000 rows: export runs as a background job (built); import is capped at 10,000 rows per file per FR-16.
+- Duplicate-lookback setting (FR-44/Q3) is fixed to all-time; unknown import Lead Source values must be created under Lead Sources and re-uploaded (no in-wizard mapping UI).
+- Existing Phase 1 limitations still apply (no email delivery/password reset/rate limiting/RLS; Docker/CI unverified). The backend repository still contains the stale monorepo `frontend/` snapshot — the live UI is the separate frontend repository. All work remains local; nothing was pushed.

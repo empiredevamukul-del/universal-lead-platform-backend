@@ -6,6 +6,12 @@ public record LeadDetailResponse(
         LeadResponse lead,
         String pipelineName,
         String stageName,
-        List<LeadActivityResponse> activities
+        List<LeadActivityResponse> activities,
+        String sourceName,
+        String campaignName
 ) {
+    public LeadDetailResponse(LeadResponse lead, String pipelineName, String stageName,
+                              List<LeadActivityResponse> activities) {
+        this(lead, pipelineName, stageName, activities, null, null);
+    }
 }

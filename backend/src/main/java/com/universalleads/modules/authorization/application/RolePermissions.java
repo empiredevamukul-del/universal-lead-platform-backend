@@ -20,7 +20,8 @@ final class RolePermissions {
             Permission.LEAD_ASSIGN,
             Permission.TASK_MANAGE,
             Permission.REPORT_READ,
-            Permission.EXPORT_LEADS
+            Permission.EXPORT_LEADS,
+            Permission.IMPORT_LEADS
     );
 
     private static final Set<Permission> EMPLOYEE = EnumSet.of(

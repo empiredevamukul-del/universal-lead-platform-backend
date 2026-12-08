@@ -4,6 +4,8 @@ import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -53,6 +55,55 @@ public class LeadEntity {
     @Column(name = "preferred_location")
     private String preferredLocation;
 
+    @Column(name = "company")
+    private String company;
+
+    @Column(name = "source_id")
+    private UUID sourceId;
+
+    @Column(name = "campaign_id")
+    private UUID campaignId;
+
+    @Column(name = "external_ref")
+    private String externalRef;
+
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "form_answers", columnDefinition = "jsonb", nullable = false)
+    private Map<String, Object> formAnswers;
+
+    @Column(name = "priority", nullable = false)
+    private String priority;
+
+    @Column(name = "assigned_at")
+    private Instant assignedAt;
+
+    @Column(name = "assignment_rule_id")
+    private UUID assignmentRuleId;
+
+    @Column(name = "next_followup_at")
+    private Instant nextFollowupAt;
+
+    @Column(name = "follow_up_note")
+    private String followUpNote;
+
+    @Column(name = "last_activity_at")
+    private Instant lastActivityAt;
+
+    @Column(name = "converted_at")
+    private Instant convertedAt;
+
+    @Column(name = "lost_reason")
+    private String lostReason;
+
+    @Column(name = "duplicate_of_id")
+    private UUID duplicateOfId;
+
+    @Column(name = "import_batch_id")
+    private UUID importBatchId;
+
+    @Column(name = "site")
+    private String site;
+
     @Column(name = "status", nullable = false)
     private String status;
 
@@ -92,6 +143,8 @@ public class LeadEntity {
         this.createdAt = createdAt;
         this.updatedAt = updatedAt;
         this.deletedAt = deletedAt;
+        this.formAnswers = new HashMap<>();
+        this.priority = "MEDIUM";
     }
 
     public UUID getId() {
@@ -142,6 +195,23 @@ public class LeadEntity {
         return preferredLocation;
     }
 
+    public String getCompany() { return company; }
+    public UUID getSourceId() { return sourceId; }
+    public UUID getCampaignId() { return campaignId; }
+    public String getExternalRef() { return externalRef; }
+    public Map<String, Object> getFormAnswers() { return formAnswers == null ? Map.of() : formAnswers; }
+    public String getPriority() { return priority == null ? "MEDIUM" : priority; }
+    public Instant getAssignedAt() { return assignedAt; }
+    public UUID getAssignmentRuleId() { return assignmentRuleId; }
+    public Instant getNextFollowupAt() { return nextFollowupAt; }
+    public String getFollowUpNote() { return followUpNote; }
+    public Instant getLastActivityAt() { return lastActivityAt; }
+    public Instant getConvertedAt() { return convertedAt; }
+    public String getLostReason() { return lostReason; }
+    public UUID getDuplicateOfId() { return duplicateOfId; }
+    public UUID getImportBatchId() { return importBatchId; }
+    public String getSite() { return site; }
+
     public String getStatus() {
         return status;
     }
@@ -177,10 +247,70 @@ public class LeadEntity {
     public void changeStage(UUID stageId, Instant now) {
         this.stageId = stageId;
         this.updatedAt = now;
+        this.lastActivityAt = now;
+    }
+
+    public void applyStageOutcome(String stageType, String lostReason, Instant now) {
+        if ("CONVERTED".equals(stageType)) {
+            this.convertedAt = now;
+            this.lostReason = null;
+        } else if ("LOST".equals(stageType)) {
+            this.lostReason = lostReason;
+            this.convertedAt = null;
+        } else {
+            this.convertedAt = null;
+            this.lostReason = null;
+        }
     }
 
     public void changeOwner(UUID ownerId, Instant now) {
         this.ownerId = ownerId;
+        this.assignmentRuleId = null;
+        this.assignedAt = ownerId == null ? null : now;
+        this.updatedAt = now;
+    }
+
+    public void assignByRule(UUID ownerId, UUID ruleId, Instant now) {
+        this.ownerId = ownerId;
+        this.assignmentRuleId = ruleId;
+        this.assignedAt = now;
+        this.updatedAt = now;
+    }
+
+    public void updateBranding(String company, UUID sourceId, UUID campaignId, String priority,
+                               String site, Instant nextFollowupAt, Instant now) {
+        this.company = company;
+        this.sourceId = sourceId;
+        this.campaignId = campaignId;
+        if (priority != null && !priority.isBlank()) {
+            this.priority = priority.toUpperCase(Locale.ROOT);
+        }
+        this.site = site;
+        if (nextFollowupAt != null) {
+            this.nextFollowupAt = nextFollowupAt;
+        }
+        this.updatedAt = now;
+    }
+
+    public void setImportContext(UUID importBatchId, String externalRef, Map<String, Object> answers) {
+        this.importBatchId = importBatchId;
+        if (externalRef != null && !externalRef.isBlank()) {
+            this.externalRef = externalRef;
+        }
+        if (answers != null && !answers.isEmpty()) {
+            this.formAnswers = new HashMap<>(answers);
+        }
+    }
+
+    public void scheduleFollowup(Instant followUpAt, String note, Instant now) {
+        this.nextFollowupAt = followUpAt;
+        this.followUpNote = note;
+        this.lastActivityAt = now;
+        this.updatedAt = now;
+    }
+
+    public void touchActivity(Instant now) {
+        this.lastActivityAt = now;
         this.updatedAt = now;
     }
 
@@ -203,6 +333,14 @@ public class LeadEntity {
         putIfPresent(values, "budgetMax", budgetMax != null ? budgetMax.toPlainString() : null);
         values.put("currency", currency.toUpperCase(Locale.ROOT));
         putIfPresent(values, "preferredLocation", preferredLocation);
+        putIfPresent(values, "company", company);
+        putIfPresent(values, "sourceId", sourceId != null ? sourceId.toString() : null);
+        putIfPresent(values, "campaignId", campaignId != null ? campaignId.toString() : null);
+        putIfPresent(values, "externalRef", externalRef);
+        values.put("priority", getPriority());
+        putIfPresent(values, "nextFollowupAt", nextFollowupAt != null ? nextFollowupAt.toString() : null);
+        putIfPresent(values, "lostReason", lostReason);
+        putIfPresent(values, "site", site);
         values.put("status", status);
         return values;
     }

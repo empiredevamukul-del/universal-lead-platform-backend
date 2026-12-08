@@ -4,6 +4,7 @@ import com.universalleads.modules.identity.api.dto.AcceptInvitationRequest;
 import com.universalleads.modules.identity.api.dto.InvitationResponse;
 import com.universalleads.modules.identity.api.dto.InviteMemberRequest;
 import com.universalleads.modules.identity.api.dto.MemberResponse;
+import com.universalleads.modules.identity.api.dto.UpdateAvailabilityRequest;
 import com.universalleads.modules.identity.api.dto.UpdateMemberRequest;
 
 import java.util.List;
@@ -18,4 +19,6 @@ public interface MemberService {
     MemberResponse update(UUID membershipId, UpdateMemberRequest request);
 
     MemberResponse acceptInvitation(AcceptInvitationRequest request);
+
+    MemberResponse updateOwnAvailability(UpdateAvailabilityRequest request);
 }

@@ -60,7 +60,8 @@ class LeadControllerTest {
         assertThat(query.getValue().page()).isEqualTo(2);
         assertThat(query.getValue().size()).isEqualTo(10);
         assertThat(query.getValue().search()).isEqualTo("  Ravi  ");
-        assertThat(query.getValue().unassigned()).isTrue();
+        assertThat(query.getValue().includeUnassignedOwner()).isTrue();
+        assertThat(query.getValue().tab()).isEqualTo("unassigned");
     }
 
     @Test

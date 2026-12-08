@@ -26,6 +26,6 @@ public class OpenApiConfig {
                                 .type(SecurityScheme.Type.APIKEY)
                                 .in(SecurityScheme.In.HEADER)
                                 .name("X-XSRF-TOKEN")
-                                .description("CSRF token read from the XSRF-TOKEN cookie.")));
+                                .description("Masked CSRF token returned by GET /api/v1/auth/csrf or the session response.")));
     }
 }
