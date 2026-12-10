@@ -3,6 +3,7 @@ package com.universalleads.modules.identity.api;
 import com.universalleads.modules.identity.api.dto.InvitationResponse;
 import com.universalleads.modules.identity.api.dto.InviteMemberRequest;
 import com.universalleads.modules.identity.api.dto.MemberResponse;
+import com.universalleads.modules.identity.api.dto.UpdateAvailabilityRequest;
 import com.universalleads.modules.identity.api.dto.UpdateMemberRequest;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
@@ -45,6 +46,13 @@ public class MemberController {
     @ResponseStatus(HttpStatus.CREATED)
     public InvitationResponse invite(@Valid @RequestBody InviteMemberRequest request) {
         return memberService.invite(request);
+    }
+
+    @Operation(summary = "Update your own on-leave / checked-in availability for round-robin eligibility.")
+    @SecurityRequirement(name = "csrfToken")
+    @PatchMapping("/me/availability")
+    public MemberResponse updateOwnAvailability(@Valid @RequestBody UpdateAvailabilityRequest request) {
+        return memberService.updateOwnAvailability(request);
     }
 
     @Operation(summary = "Change a member's role or deactivate them. Owner transfer is not supported yet.")

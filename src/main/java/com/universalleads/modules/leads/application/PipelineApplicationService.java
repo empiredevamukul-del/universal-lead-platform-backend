@@ -94,7 +94,8 @@ public class PipelineApplicationService implements PipelineService {
         Instant now = clock.instant();
         boolean closed = Boolean.TRUE.equals(request.closed());
         PipelineStageEntity stage = stageRepository.save(new PipelineStageEntity(
-                UUID.randomUUID(), tenantId, pipelineId, name, position, closed, normalizeColor(request.color()), now, now));
+                UUID.randomUUID(), tenantId, pipelineId, name, position, closed, normalizeColor(request.color()),
+                normalizeStageType(request.stageType(), name, closed), now, now));
         auditService.record(tenantId, actorId, "PIPELINE_STAGE_CREATED", "PIPELINE_STAGE", stage.getId(),
                 null, Map.of("pipelineId", pipelineId.toString(), "name", name, "position", position), correlationOrNull());
         return stageResponse(stage);
@@ -116,7 +117,8 @@ public class PipelineApplicationService implements PipelineService {
             throw AppException.conflict("STAGE_POSITION_EXISTS", "Another stage already uses this position.");
         }
         Map<String, Object> before = stageResponse(stage).toMap();
-        stage.update(name, position, closed, normalizeColor(request.color()), clock.instant());
+        stage.update(name, position, closed, normalizeColor(request.color()),
+                normalizeStageType(request.stageType(), name, closed), clock.instant());
         stageRepository.save(stage);
         auditService.record(tenantId, actorId, "PIPELINE_STAGE_UPDATED", "PIPELINE_STAGE", stage.getId(),
                 before, stageResponse(stage).toMap(), correlationOrNull());
@@ -162,8 +164,20 @@ public class PipelineApplicationService implements PipelineService {
     }
 
     private static StageResponse stageResponse(PipelineStageEntity stage) {
-        return new StageResponse(stage.getId(), stage.getPipelineId(), stage.getName(), stage.getPosition(),
-                stage.isClosed(), stage.getColor());
+        return StageResponse.from(stage);
+    }
+
+    private static String normalizeStageType(String stageType, String name, boolean closed) {
+        if (stageType != null && !stageType.isBlank()) {
+            return stageType.trim().toUpperCase(Locale.ROOT);
+        }
+        if (name != null && "converted".equalsIgnoreCase(name.trim())) {
+            return "CONVERTED";
+        }
+        if (name != null && "lost".equalsIgnoreCase(name.trim())) {
+            return "LOST";
+        }
+        return "OPEN";
     }
 
     private UUID correlationOrNull() {

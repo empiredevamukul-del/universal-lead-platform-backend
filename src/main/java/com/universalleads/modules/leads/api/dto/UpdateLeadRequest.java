@@ -6,9 +6,11 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 import java.math.BigDecimal;
+import java.time.Instant;
+import java.util.UUID;
 
 public record UpdateLeadRequest(
-        @Size(min = 2, max = 200)
+        @Size(min = 2, max = 150)
         String name,
         @Size(max = 40)
         String phone,
@@ -22,6 +24,20 @@ public record UpdateLeadRequest(
         @Pattern(regexp = "^[A-Z]{3}$")
         String currency,
         @Size(max = 500)
-        String preferredLocation
+        String preferredLocation,
+        @Size(max = 200)
+        String company,
+        UUID sourceId,
+        UUID campaignId,
+        @Pattern(regexp = "^(LOW|MEDIUM|HIGH)$")
+        String priority,
+        Instant nextFollowupAt,
+        @Size(max = 200)
+        String site
 ) {
+    public UpdateLeadRequest(String name, String phone, String email, BigDecimal budgetMin, BigDecimal budgetMax,
+                             String currency, String preferredLocation) {
+        this(name, phone, email, budgetMin, budgetMax, currency, preferredLocation,
+                null, null, null, null, null, null);
+    }
 }

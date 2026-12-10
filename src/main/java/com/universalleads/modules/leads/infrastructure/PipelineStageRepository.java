@@ -9,7 +9,11 @@ import java.util.UUID;
 
 public interface PipelineStageRepository extends JpaRepository<PipelineStageEntity, UUID> {
 
+    List<PipelineStageEntity> findByTenantId(UUID tenantId);
+
     List<PipelineStageEntity> findByTenantIdAndPipelineIdOrderByPositionAsc(UUID tenantId, UUID pipelineId);
+
+    Optional<PipelineStageEntity> findByIdAndTenantId(UUID id, UUID tenantId);
 
     Optional<PipelineStageEntity> findByIdAndTenantIdAndPipelineId(UUID id, UUID tenantId, UUID pipelineId);
 

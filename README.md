@@ -2,7 +2,7 @@
 
 India-first, multi-tenant, configurable lead management SaaS. One workspace captures, organizes, assigns, tracks, follows up and converts leads across business verticals through tenant configuration rather than vertical-specific hardcoding.
 
-**Current status:** Phase 1A/1B (setup, identity, tenancy, roles) and Phase 2A (tenant-scoped lead lifecycle, configurable pipelines and activity history) are implemented. See [docs/IMPLEMENTATION_PLAN.md](docs/IMPLEMENTATION_PLAN.md) for detailed status and known limitations.
+**Current status:** Phase 1A/1B (setup, identity, tenancy, roles), Phase 2A (tenant-scoped lead lifecycle) and the BRD All Leads module (2026-12-09) are implemented: All Leads page with search/five filters/tabs, sources & campaigns, bulk import wizard, Excel export, multi-source webhook capture with duplicate detection, and round-robin assignment rules. See [docs/IMPLEMENTATION_PLAN.md](docs/IMPLEMENTATION_PLAN.md) §10 for the BRD implementation report and known limitations. The live frontend UI is maintained in the separate `universal-lead-platform-frontend` repository; the `frontend/` folder in this repository is a stale monorepo snapshot.
 
 ## Features (current)
 

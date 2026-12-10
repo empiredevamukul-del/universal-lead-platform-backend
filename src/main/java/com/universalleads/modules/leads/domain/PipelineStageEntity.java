@@ -34,6 +34,9 @@ public class PipelineStageEntity {
     @Column(name = "color")
     private String color;
 
+    @Column(name = "stage_type", nullable = false)
+    private String stageType;
+
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
 
@@ -52,6 +55,21 @@ public class PipelineStageEntity {
         this.position = position;
         this.closed = closed;
         this.color = color;
+        this.createdAt = createdAt;
+        this.updatedAt = updatedAt;
+        this.stageType = "OPEN";
+    }
+
+    public PipelineStageEntity(UUID id, UUID tenantId, UUID pipelineId, String name, int position,
+                               boolean closed, String color, String stageType, Instant createdAt, Instant updatedAt) {
+        this.id = id;
+        this.tenantId = tenantId;
+        this.pipelineId = pipelineId;
+        this.name = name;
+        this.position = position;
+        this.closed = closed;
+        this.color = color;
+        this.stageType = stageType == null || stageType.isBlank() ? "OPEN" : stageType.toUpperCase(java.util.Locale.ROOT);
         this.createdAt = createdAt;
         this.updatedAt = updatedAt;
     }
@@ -84,6 +102,10 @@ public class PipelineStageEntity {
         return color;
     }
 
+    public String getStageType() {
+        return stageType == null || stageType.isBlank() ? "OPEN" : stageType;
+    }
+
     public Instant getCreatedAt() {
         return createdAt;
     }
@@ -93,10 +115,17 @@ public class PipelineStageEntity {
     }
 
     public void update(String name, int position, boolean closed, String color, Instant now) {
+        update(name, position, closed, color, this.stageType, now);
+    }
+
+    public void update(String name, int position, boolean closed, String color, String stageType, Instant now) {
         this.name = name;
         this.position = position;
         this.closed = closed;
         this.color = color;
+        if (stageType != null && !stageType.isBlank()) {
+            this.stageType = stageType.toUpperCase(java.util.Locale.ROOT);
+        }
         this.updatedAt = now;
     }
 }

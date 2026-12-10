@@ -27,6 +27,10 @@ spring:
   mvc:
     problemdetails:
       enabled: false
+  servlet:
+    multipart:
+      max-file-size: 5MB
+      max-request-size: 6MB
   security:
     filter:
       dispatcher-types: async,error,request
@@ -65,7 +69,7 @@ app:
     timezone: ${TIME_ZONE_DEFAULT:Asia/Kolkata}
     locale: ${LOCALE_DEFAULT:en-IN}
     pipeline-name: ${DEFAULT_PIPELINE_NAME:Sales}
-    pipeline-stages: ${DEFAULT_PIPELINE_STAGES:New,Qualified,Proposal,Negotiation,Converted,Lost}
+    pipeline-stages: ${DEFAULT_PIPELINE_STAGES:New,Contacted,1st Call Done,Prospect,Proposal Sent,RNR,Converted,Lost}
     pipeline-closed-stages: ${DEFAULT_PIPELINE_CLOSED_STAGES:Converted,Lost}
 
 springdoc:

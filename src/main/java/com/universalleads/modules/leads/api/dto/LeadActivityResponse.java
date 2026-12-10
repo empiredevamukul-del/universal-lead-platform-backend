@@ -11,6 +11,11 @@ public record LeadActivityResponse(
         String action,
         Map<String, Object> beforeData,
         Map<String, Object> afterData,
-        Instant createdAt
+        Instant createdAt,
+        String message
 ) {
+    public LeadActivityResponse(UUID id, UUID leadId, UUID actorUserId, String action,
+                                Map<String, Object> beforeData, Map<String, Object> afterData, Instant createdAt) {
+        this(id, leadId, actorUserId, action, beforeData, afterData, createdAt, null);
+    }
 }

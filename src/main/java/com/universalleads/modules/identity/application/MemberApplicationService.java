@@ -11,6 +11,7 @@ import com.universalleads.modules.identity.api.dto.InvitationPreviewResponse;
 import com.universalleads.modules.identity.api.dto.InvitationResponse;
 import com.universalleads.modules.identity.api.dto.InviteMemberRequest;
 import com.universalleads.modules.identity.api.dto.MemberResponse;
+import com.universalleads.modules.identity.api.dto.UpdateAvailabilityRequest;
 import com.universalleads.modules.identity.api.dto.UpdateMemberRequest;
 import com.universalleads.modules.identity.domain.DomainEnums.MembershipRole;
 import com.universalleads.modules.identity.domain.DomainEnums.MembershipStatus;
@@ -124,6 +125,18 @@ public class MemberApplicationService implements MemberService {
         }
         Instant now = clock.instant();
         MembershipRole beforeRole = membership.getRole();
+        if (request.action() == null) {
+            membership.setAvailability(request.onLeave(), request.checkedIn(), now);
+            membershipRepository.save(membership);
+            auditService.record(tenantId, actorId, "MEMBER_AVAILABILITY_CHANGED", "MEMBERSHIP", membership.getId(),
+                    Map.of("onLeave", membership.isOnLeave(), "checkedIn", membership.isCheckedIn()),
+                    Map.of("onLeave", request.onLeave() == null ? membership.isOnLeave() : request.onLeave(),
+                            "checkedIn", request.checkedIn() == null ? membership.isCheckedIn() : request.checkedIn()),
+                    null);
+            UserAccountEntity availabilityUser = userRepository.findById(membership.getUserId())
+                    .orElseThrow(() -> AppException.notFound("USER_NOT_FOUND", "Member account is unavailable."));
+            return response(membership, availabilityUser);
+        }
         if ("INACTIVE".equals(request.action())) {
             ensureOwnerCanBeRemoved(tenantId, beforeRole);
             membership.deactivate(now);
@@ -132,6 +145,7 @@ public class MemberApplicationService implements MemberService {
         } else {
             MembershipRole newRole = MembershipRole.valueOf(request.action());
             ensureOwnerCanBeRemoved(tenantId, beforeRole);
+            membership.setAvailability(request.onLeave(), request.checkedIn(), now);
             membership.changeRole(newRole, now);
             auditService.record(tenantId, actorId, "MEMBER_ROLE_CHANGED", "MEMBERSHIP", membership.getId(),
                     Map.of("role", beforeRole.name()), Map.of("role", newRole.name()), null);
@@ -214,8 +228,25 @@ public class MemberApplicationService implements MemberService {
         }
     }
 
+    @Override
+    @Transactional
+    public MemberResponse updateOwnAvailability(UpdateAvailabilityRequest request) {
+        UUID tenantId = currentContext.requireActiveTenantId();
+        UUID actorId = currentContext.requireUserId();
+        authorizationService.requirePermission(actorId, tenantId, Permission.MEMBER_READ);
+        MembershipEntity membership = membershipRepository
+                .findByTenantIdAndUserIdAndStatus(tenantId, actorId, MembershipStatus.ACTIVE)
+                .orElseThrow(() -> AppException.notFound("MEMBER_NOT_FOUND", "Membership is not available in this workspace."));
+        membership.setAvailability(request.onLeave(), request.checkedIn(), clock.instant());
+        membershipRepository.save(membership);
+        UserAccountEntity user = userRepository.findById(actorId)
+                .orElseThrow(() -> AppException.notFound("USER_NOT_FOUND", "Member account is unavailable."));
+        return response(membership, user);
+    }
+
     private MemberResponse response(MembershipEntity membership, UserAccountEntity user) {
         return new MemberResponse(membership.getId(), user.getId(), user.getEmail(), user.getFullName(),
-                membership.getRole().name(), membership.getStatus().name());
+                membership.getRole().name(), membership.getStatus().name(),
+                membership.isOnLeave(), membership.isCheckedIn());
     }
 }

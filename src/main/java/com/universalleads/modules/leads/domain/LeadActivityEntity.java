@@ -39,6 +39,9 @@ public class LeadActivityEntity {
     @Column(name = "after_data", columnDefinition = "jsonb")
     private Map<String, Object> afterData;
 
+    @Column(name = "message")
+    private String message;
+
     @Column(name = "correlation_id")
     private UUID correlationId;
 
@@ -60,6 +63,13 @@ public class LeadActivityEntity {
         this.afterData = afterData == null ? Map.of() : Map.copyOf(afterData);
         this.correlationId = correlationId;
         this.createdAt = createdAt;
+    }
+
+    public LeadActivityEntity(UUID id, UUID tenantId, UUID leadId, UUID actorUserId, String action,
+                              Map<String, Object> beforeData, Map<String, Object> afterData,
+                              String message, UUID correlationId, Instant createdAt) {
+        this(id, tenantId, leadId, actorUserId, action, beforeData, afterData, correlationId, createdAt);
+        this.message = message;
     }
 
     public UUID getId() {
@@ -88,6 +98,10 @@ public class LeadActivityEntity {
 
     public Map<String, Object> getAfterData() {
         return afterData;
+    }
+
+    public String getMessage() {
+        return message;
     }
 
     public UUID getCorrelationId() {
