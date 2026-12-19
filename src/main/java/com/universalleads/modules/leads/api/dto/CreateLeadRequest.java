@@ -45,12 +45,13 @@ public record CreateLeadRequest(
         String site,
         Boolean roundRobin,
         Boolean forceCreate,
-        Map<String, Object> formAnswers
+        Map<String, Object> formAnswers,
+        UUID referredByPartnerId
 ) {
     public CreateLeadRequest(String name, String phone, String email, UUID pipelineId, UUID stageId,
                              UUID ownerId, BigDecimal budgetMin, BigDecimal budgetMax, String currency,
                              String preferredLocation) {
         this(name, phone, email, pipelineId, stageId, ownerId, budgetMin, budgetMax, currency,
-                preferredLocation, null, null, null, null, null, null, null, null, null);
+                preferredLocation, null, null, null, null, null, null, null, null, null, null);
     }
 }

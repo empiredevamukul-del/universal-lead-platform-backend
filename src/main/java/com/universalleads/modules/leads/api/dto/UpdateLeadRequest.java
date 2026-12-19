@@ -33,11 +33,12 @@ public record UpdateLeadRequest(
         String priority,
         Instant nextFollowupAt,
         @Size(max = 200)
-        String site
+        String site,
+        java.util.UUID referredByPartnerId
 ) {
     public UpdateLeadRequest(String name, String phone, String email, BigDecimal budgetMin, BigDecimal budgetMax,
                              String currency, String preferredLocation) {
         this(name, phone, email, budgetMin, budgetMax, currency, preferredLocation,
-                null, null, null, null, null, null);
+                null, null, null, null, null, null, null);
     }
 }

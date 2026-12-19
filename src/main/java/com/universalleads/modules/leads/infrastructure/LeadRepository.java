@@ -17,6 +17,29 @@ public interface LeadRepository extends JpaRepository<LeadEntity, UUID> {
 
     Optional<LeadEntity> findByIdAndTenantIdAndStatus(UUID id, UUID tenantId, String status);
 
+    List<LeadEntity> findByTenantIdAndReferredByPartnerIdOrderByCreatedAtDesc(UUID tenantId, UUID partnerId);
+
+    long countByTenantIdAndReferredByPartnerId(UUID tenantId, UUID partnerId);
+
+    @Query("""
+            select count(l) from LeadEntity l
+            join com.universalleads.modules.leads.domain.PipelineStageEntity s
+              on s.id = l.stageId and s.tenantId = l.tenantId
+            where l.tenantId = :tenantId and l.referredByPartnerId = :partnerId
+              and s.stageType = 'CONVERTED'
+            """)
+    long countConvertedByPartner(@Param("tenantId") UUID tenantId, @Param("partnerId") UUID partnerId);
+
+    @Query("""
+            select l from LeadEntity l
+            where l.tenantId = :tenantId and l.status = 'ACTIVE'
+              and (l.phone like concat('%', :phoneSuffix) or l.phone = :phone)
+            order by l.createdAt desc
+            """)
+    List<LeadEntity> findByTenantIdAndPhoneSuffix(@Param("tenantId") UUID tenantId,
+                                                  @Param("phoneSuffix") String phoneSuffix,
+                                                  @Param("phone") String phone);
+
     Optional<LeadEntity> findByTenantIdAndStatusAndPhone(UUID tenantId, String status, String phone);
 
     Optional<LeadEntity> findByTenantIdAndStatusAndEmailIgnoreCase(UUID tenantId, String status, String email);
