@@ -104,6 +104,9 @@ public class LeadEntity {
     @Column(name = "site")
     private String site;
 
+    @Column(name = "referred_by_partner_id")
+    private UUID referredByPartnerId;
+
     @Column(name = "status", nullable = false)
     private String status;
 
@@ -211,6 +214,8 @@ public class LeadEntity {
     public UUID getDuplicateOfId() { return duplicateOfId; }
     public UUID getImportBatchId() { return importBatchId; }
     public String getSite() { return site; }
+    public UUID getReferredByPartnerId() { return referredByPartnerId; }
+    public void setReferredByPartnerId(UUID referredByPartnerId) { this.referredByPartnerId = referredByPartnerId; }
 
     public String getStatus() {
         return status;
@@ -305,6 +310,13 @@ public class LeadEntity {
     public void scheduleFollowup(Instant followUpAt, String note, Instant now) {
         this.nextFollowupAt = followUpAt;
         this.followUpNote = note;
+        this.lastActivityAt = now;
+        this.updatedAt = now;
+    }
+
+    public void clearNextFollowup(Instant now) {
+        this.nextFollowupAt = null;
+        this.followUpNote = null;
         this.lastActivityAt = now;
         this.updatedAt = now;
     }

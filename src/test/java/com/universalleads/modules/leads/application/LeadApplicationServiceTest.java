@@ -76,6 +76,14 @@ class LeadApplicationServiceTest {
     private CurrentContext currentContext;
     @Mock
     private AuditService auditService;
+    @Mock
+    private com.universalleads.modules.followups.infrastructure.FollowUpRepository followUpRepository;
+    @Mock
+    private com.universalleads.modules.clients.infrastructure.ClientRepository clientRepository;
+    @Mock
+    private com.universalleads.modules.capartners.infrastructure.CaPartnerRepository caPartnerRepository;
+    @Mock
+    private org.springframework.context.ApplicationEventPublisher eventPublisher;
 
     private final Clock clock = Clock.fixed(Instant.parse("2026-11-28T12:00:00Z"), ZoneOffset.UTC);
     private LeadApplicationService service;
@@ -86,7 +94,7 @@ class LeadApplicationServiceTest {
                 stageRepository, sourceRepository, campaignRepository, membershipLookup,
                 new LeadAccessPolicy(membershipLookup),
                 authorizationService, currentContext, auditService, assignmentService,
-                sourceCampaignService, clock);
+                sourceCampaignService, followUpRepository, clientRepository, caPartnerRepository, eventPublisher, clock);
     }
 
     @Test

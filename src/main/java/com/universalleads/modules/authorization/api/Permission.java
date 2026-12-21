@@ -18,5 +18,7 @@ public enum Permission {
     TASK_MANAGE,
     REPORT_READ,
     EXPORT_LEADS,
-    IMPORT_LEADS
+    IMPORT_LEADS,
+    MARKETING_MANAGE,
+    ATTENDANCE_MANAGE
 }

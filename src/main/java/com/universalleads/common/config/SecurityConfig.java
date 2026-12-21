@@ -59,7 +59,7 @@ public class SecurityConfig {
                 .cors(Customizer.withDefaults())
                 .csrf(csrf -> csrf
                         // Platform webhooks authenticate with the per-provider X-Webhook-Secret, not a session cookie.
-                        .ignoringRequestMatchers("/api/v1/webhooks/**")
+                        .ignoringRequestMatchers("/api/v1/webhooks/**", "/api/whatsapp/webhook")
                         .csrfTokenRepository(CookieCsrfTokenRepository.withHttpOnlyFalse())
                         .csrfTokenRequestHandler(new SpaCsrfTokenRequestHandler())
                         // Session authentication is re-established from the opaque session on every
@@ -74,6 +74,9 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/v1/webhooks/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/auth/csrf").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/invitations/*").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/v1/public-cards/*").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/whatsapp/webhook").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/whatsapp/webhook").permitAll()
                         .requestMatchers(HttpMethod.GET,
                                 "/api/v1/api-docs", "/api/v1/api-docs/**",
                                 "/api/v1/swagger-ui.html", "/api/v1/swagger-ui/**").permitAll()

@@ -30,6 +30,13 @@ import com.universalleads.modules.leads.domain.LeadEntity;
 import com.universalleads.modules.leads.domain.LeadSourceEntity;
 import com.universalleads.modules.leads.domain.PipelineEntity;
 import com.universalleads.modules.leads.domain.PipelineStageEntity;
+import com.universalleads.modules.capartners.infrastructure.CaPartnerRepository;
+import com.universalleads.modules.clients.domain.ClientEntity;
+import com.universalleads.modules.clients.infrastructure.ClientRepository;
+import com.universalleads.modules.leads.api.event.LeadAutomationEvents;
+import org.springframework.context.ApplicationEventPublisher;
+import com.universalleads.modules.followups.domain.FollowUpEntity;
+import com.universalleads.modules.followups.infrastructure.FollowUpRepository;
 import com.universalleads.modules.leads.infrastructure.CampaignRepository;
 import com.universalleads.modules.leads.infrastructure.LeadActivityRepository;
 import com.universalleads.modules.leads.infrastructure.LeadRepository;
@@ -76,6 +83,10 @@ public class LeadApplicationService implements LeadService {
     private final AuditService auditService;
     private final AssignmentService assignmentService;
     private final SourceCampaignService sourceCampaignService;
+    private final FollowUpRepository followUpRepository;
+    private final ClientRepository clientRepository;
+    private final CaPartnerRepository caPartnerRepository;
+    private final ApplicationEventPublisher eventPublisher;
     private final Clock clock;
 
     public LeadApplicationService(LeadRepository leadRepository,
@@ -91,6 +102,10 @@ public class LeadApplicationService implements LeadService {
                                   AuditService auditService,
                                   AssignmentService assignmentService,
                                   SourceCampaignService sourceCampaignService,
+                                  FollowUpRepository followUpRepository,
+                                  ClientRepository clientRepository,
+                                  CaPartnerRepository caPartnerRepository,
+                                  ApplicationEventPublisher eventPublisher,
                                   Clock clock) {
         this.leadRepository = leadRepository;
         this.activityRepository = activityRepository;
@@ -105,6 +120,10 @@ public class LeadApplicationService implements LeadService {
         this.auditService = auditService;
         this.assignmentService = assignmentService;
         this.sourceCampaignService = sourceCampaignService;
+        this.followUpRepository = followUpRepository;
+        this.clientRepository = clientRepository;
+        this.caPartnerRepository = caPartnerRepository;
+        this.eventPublisher = eventPublisher;
         this.clock = clock;
     }
 
@@ -258,6 +277,11 @@ public class LeadApplicationService implements LeadService {
                 nullableText(request.preferredLocation()), ACTIVE, actorId, now, now, null);
         lead.updateBranding(nullableText(request.company()), sourceId, campaignId, priority,
                 nullableText(request.site()), request.nextFollowupAt(), now);
+        if (request.referredByPartnerId() != null) {
+            caPartnerRepository.findByIdAndTenantId(request.referredByPartnerId(), tenantId)
+                    .orElseThrow(() -> AppException.notFound("CA_PARTNER_NOT_FOUND", "CA partner is not available in this workspace."));
+            lead.setReferredByPartnerId(request.referredByPartnerId());
+        }
         if (request.formAnswers() != null && !request.formAnswers().isEmpty()) {
             lead.setImportContext(null, null, request.formAnswers());
         }
@@ -269,6 +293,7 @@ public class LeadApplicationService implements LeadService {
             assignmentService.tryAssign(tenantId, lead, actorId);
         }
         recordActivity(tenantId, actorId, lead, "LEAD_CREATED", null, Map.of(), lead.snapshot());
+        eventPublisher.publishEvent(new LeadAutomationEvents.LeadCreated(tenantId, lead.getId(), actorId));
         Map<String, Object> after = new HashMap<>();
         after.put("name", name);
         if (sourceId != null) {
@@ -322,6 +347,11 @@ public class LeadApplicationService implements LeadService {
         String site = request.site() == null ? lead.getSite() : nullableText(request.site());
         Instant nextFollowup = request.nextFollowupAt() == null ? lead.getNextFollowupAt() : request.nextFollowupAt();
         lead.updateBranding(company, sourceId, campaignId, priority, site, nextFollowup, clock.instant());
+        if (request.referredByPartnerId() != null) {
+            caPartnerRepository.findByIdAndTenantId(request.referredByPartnerId(), tenantId)
+                    .orElseThrow(() -> AppException.notFound("CA_PARTNER_NOT_FOUND", "CA partner is not available in this workspace."));
+            lead.setReferredByPartnerId(request.referredByPartnerId());
+        }
         leadRepository.save(lead);
         recordActivity(tenantId, actorId, lead, "LEAD_UPDATED", null, before, lead.snapshot());
         auditService.record(tenantId, actorId, "LEAD_UPDATED", "LEAD", lead.getId(),
@@ -353,8 +383,14 @@ public class LeadApplicationService implements LeadService {
         lead.changeStage(target.getId(), now);
         lead.applyStageOutcome(target.getStageType(), lostReason, now);
         leadRepository.save(lead);
+        if ("CONVERTED".equals(target.getStageType())) {
+            ensureClientForLead(tenantId, lead, now);
+        }
         recordActivity(tenantId, actorId, lead, "LEAD_STAGE_CHANGED",
-                "Status changed to " + target.getName(), before, lead.snapshot());
+                "Status changed from " + (current == null ? "previous status" : current.getName())
+                        + " to " + target.getName(), before, lead.snapshot());
+        eventPublisher.publishEvent(new LeadAutomationEvents.LeadStatusChanged(tenantId, lead.getId(), actorId,
+                current == null ? null : current.getName(), target.getName()));
         auditService.record(tenantId, actorId, "LEAD_STAGE_CHANGED", "LEAD", lead.getId(),
                 before, lead.snapshot(), correlationOrNull());
         return toResponse(lead);
@@ -382,11 +418,13 @@ public class LeadApplicationService implements LeadService {
         }
         lead.scheduleFollowup(request.followUpAt(), nullableText(request.note()), now);
         leadRepository.save(lead);
+        FollowUpEntity createdFollowUp = insertFollowUpRecord(tenantId, actorId, lead, request.followUpAt(), nullableText(request.note()), now);
         Map<String, Object> after = new HashMap<>();
         after.put("followUpAt", request.followUpAt().toString());
         String message = "Follow-up scheduled for " + request.followUpAt();
         after.put("message", message);
         recordActivity(tenantId, actorId, lead, "FOLLOWUP_SCHEDULED", message, Map.of(), after);
+        eventPublisher.publishEvent(new LeadAutomationEvents.FollowUpCreated(tenantId, lead.getId(), createdFollowUp.getId(), actorId));
         auditService.record(tenantId, actorId, "LEAD_FOLLOWUP_SCHEDULED", "LEAD", lead.getId(),
                 null, Map.of("followUpAt", request.followUpAt().toString()), correlationOrNull());
         return toResponse(lead);
@@ -487,8 +525,14 @@ public class LeadApplicationService implements LeadService {
                 lead.changeStage(target.getId(), now);
                 lead.applyStageOutcome(target.getStageType(), lostReason, now);
                 leadRepository.save(lead);
+                if ("CONVERTED".equals(target.getStageType())) {
+                    ensureClientForLead(tenantId, lead, now);
+                }
                 recordActivity(tenantId, actorId, lead, "LEAD_STAGE_CHANGED",
-                        "Status changed to " + target.getName(), Map.of(), lead.snapshot());
+                        "Status changed from " + (current == null ? "previous status" : current.getName())
+                                + " to " + target.getName(), Map.of(), lead.snapshot());
+                eventPublisher.publishEvent(new LeadAutomationEvents.LeadStatusChanged(tenantId, lead.getId(), actorId,
+                        current == null ? null : current.getName(), target.getName()));
                 succeeded++;
             } catch (RuntimeException ex) {
                 failed++;
@@ -514,10 +558,12 @@ public class LeadApplicationService implements LeadService {
                 leadAccessPolicy.requireVisible(actorId, tenantId, lead);
                 lead.scheduleFollowup(request.followUpAt(), nullableText(request.note()), now);
                 leadRepository.save(lead);
+                FollowUpEntity createdFollowUp = insertFollowUpRecord(tenantId, actorId, lead, request.followUpAt(), nullableText(request.note()), now);
                 Map<String, Object> after = new HashMap<>();
                 after.put("followUpAt", request.followUpAt().toString());
                 recordActivity(tenantId, actorId, lead, "FOLLOWUP_SCHEDULED",
                         "Follow-up scheduled for " + request.followUpAt(), Map.of(), after);
+                eventPublisher.publishEvent(new LeadAutomationEvents.FollowUpCreated(tenantId, lead.getId(), createdFollowUp.getId(), actorId));
                 succeeded++;
             } catch (RuntimeException ex) {
                 failed++;
@@ -737,6 +783,27 @@ public class LeadApplicationService implements LeadService {
         return value.trim();
     }
 
+    private FollowUpEntity insertFollowUpRecord(UUID tenantId, UUID actorId, LeadEntity lead, Instant at, String note, Instant now) {
+        String subject = note == null || note.isBlank() ? "Call with " + lead.getName() : note;
+        return followUpRepository.save(new FollowUpEntity(UUID.randomUUID(), tenantId, lead.getId(), subject, "Call",
+                lead.getOwnerId(), at, FollowUpEntity.STATUS_PENDING, note, actorId, null, now, now));
+    }
+
+    private void ensureClientForLead(UUID tenantId, LeadEntity lead, Instant now) {
+        if (clientRepository.existsByTenantIdAndLeadId(tenantId, lead.getId())) {
+            return;
+        }
+        String service = null;
+        Object serviceValue = lead.getFormAnswers() == null ? null : lead.getFormAnswers().get("Services Interested");
+        if (serviceValue != null && !String.valueOf(serviceValue).isBlank()) {
+            service = String.valueOf(serviceValue);
+        }
+        Instant convertedAt = lead.getConvertedAt() == null ? now : lead.getConvertedAt();
+        clientRepository.save(new ClientEntity(UUID.randomUUID(), tenantId, lead.getId(), lead.getName(),
+                lead.getEmail(), lead.getPhone(), lead.getCompany(), service, lead.getOwnerId(), "ACTIVE",
+                convertedAt, now, now));
+    }
+
     private void recordActivity(UUID tenantId, UUID actorId, LeadEntity lead, String action,
                                 String message, Map<String, Object> before, Map<String, Object> after) {
         Map<String, Object> afterWithMessage = new HashMap<>(after == null ? Map.of() : after);
@@ -807,7 +874,7 @@ public class LeadApplicationService implements LeadService {
                 lead.getExternalRef(), lead.getFormAnswers(), lead.getPriority(), lead.getAssignedAt(),
                 lead.getAssignmentRuleId(), lead.getNextFollowupAt(), lead.getFollowUpNote(), lead.getLastActivityAt(),
                 lead.getConvertedAt(), lead.getLostReason(), lead.getImportBatchId(), lead.getSite(),
-                stageName, stageType, ownerName);
+                stageName, stageType, ownerName, lead.getReferredByPartnerId());
     }
 
     private static <T> List<T> safeList(List<T> values) {

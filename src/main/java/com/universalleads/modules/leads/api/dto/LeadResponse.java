@@ -40,13 +40,14 @@ public record LeadResponse(
         String site,
         String stageName,
         String stageType,
-        String ownerName
+        String ownerName,
+        java.util.UUID referredByPartnerId
 ) {
     public LeadResponse(UUID id, UUID tenantId, UUID pipelineId, UUID stageId, UUID ownerId, String name,
                         String phone, String email, BigDecimal budgetMin, BigDecimal budgetMax, String currency,
                         String preferredLocation, String status, Instant createdAt, Instant updatedAt) {
         this(id, tenantId, pipelineId, stageId, ownerId, name, phone, email, budgetMin, budgetMax, currency,
                 preferredLocation, status, createdAt, updatedAt, null, null, null, null, null, null,
-                Map.of(), "MEDIUM", null, null, null, null, null, null, null, null, null, null, null, null);
+                Map.of(), "MEDIUM", null, null, null, null, null, null, null, null, null, null, null, null, null);
     }
 }
